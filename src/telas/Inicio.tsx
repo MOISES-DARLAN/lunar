@@ -60,7 +60,7 @@ export function Inicio() {
     escolherCapa(nova);
   };
   const comecar = () => (dentro ? comecarLivro().catch((e: Error) => setErro(e.message)) : ir("#/criar"));
-  const rolar = (id: string) => document.getElementById(id)?.scrollIntoView();
+  const rolar = (id: string) => document.getElementById(id)?.scrollIntoView({ behavior: matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
   return (
     <main>
       <div className="ceu capa-site escuro chega">

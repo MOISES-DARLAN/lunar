@@ -46,6 +46,8 @@ function carregarGerador() {
   return pronto;
 }
 
+export const prepararPDF = () => carregarGerador().then(() => {}, () => {});
+
 export async function exportarPDF(livro: Livro, capituloId: string | null): Promise<PDFPronto> {
   await esvaziar();
   const [gerador, textos] = await Promise.all([carregarGerador(), pedir<TextoDoCapitulo[]>("GET", `/livros/${livro.id}/textos`)]);

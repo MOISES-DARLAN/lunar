@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useState } from "react";
 import { VENCEU } from "./lib/api.ts";
 import { ProvedorDoLivro, useLivro } from "./lib/livro.tsx";
 import { jaViu, marcarVisto } from "./lib/primeiraVez.ts";
@@ -16,7 +16,6 @@ import { Comecar } from "./telas/Comecar.tsx";
 import { TelaDaConta } from "./telas/Conta.tsx";
 import { Copias } from "./telas/Copias.tsx";
 import { Enredo } from "./telas/Enredo.tsx";
-import { Escrever } from "./telas/Escrever.tsx";
 import { IA } from "./telas/IA.tsx";
 import { Ideias } from "./telas/Ideias.tsx";
 import { Inicio } from "./telas/Inicio.tsx";
@@ -26,6 +25,8 @@ import { Personagens } from "./telas/Personagens.tsx";
 import { Privacidade } from "./telas/Privacidade.tsx";
 import { Publicar } from "./telas/Publicar.tsx";
 
+const trazerEscrita = () => import("./telas/Escrever.tsx");
+const Escrever = lazy(() => trazerEscrita().then((m) => ({ default: m.Escrever })));
 const PARTES: [string, string, NomeDeIcone][] = [["ideias", "Ideias", "ideia"], ["personagens", "Personagens", "pessoas"], ["lugares", "Lugares", "lugar"], ["enredo", "Enredo", "trama"], ["capitulos", "Capítulos", "folhas"], ["pdf", "Capa e PDF", "livro"]];
 
 export function App({ recuperados }: { recuperados: number }) {
@@ -44,9 +45,10 @@ export function App({ recuperados }: { recuperados: number }) {
     const relogio = setTimeout(() => setMostra(false), 8000);
     return () => clearTimeout(relogio);
   }, [mostra]);
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [rota.livro, rota.parte, rota.item]);
+  const pagina = `${rota.livro}/${rota.parte}/${rota.parte === "escrever" ? rota.item : ""}`;
+  useLayoutEffect(() => {
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, [pagina]);
 
   return (
     <>
@@ -88,12 +90,13 @@ function Partes() {
   const { parte, item } = useRota();
   const { dados } = useLivro();
   const [passeio, setPasseio] = useState(() => !jaViu("passeio"));
+  useEffect(() => void trazerEscrita(), []);
   useEffect(() => {
     document.title = `${dados.livro.titulo} | Lunar`;
     return () => void (document.title = "Lunar");
   }, [dados.livro.titulo]);
   if (parte === "comecar") return <Comecar />;
-  if (parte === "escrever" && item) return <Escrever key={item} id={item} />;
+  if (parte === "escrever" && item) return <Suspense fallback={<div className="mesa" />}><Escrever key={item} id={item} /></Suspense>;
   if (parte === "pdf") return <Publicar />;
   const atual = parte === "ia" ? "enredo" : parte;
   return (

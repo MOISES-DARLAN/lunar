@@ -14,7 +14,6 @@ const respostas = new Map<string, (resposta: unknown) => void>();
 const ouvintes = new Set<() => void>();
 let situacao: Situacao = { estado: "salvo", quando: null, motivo: "" };
 let relogio: ReturnType<typeof setTimeout> | undefined;
-let enviando: Promise<void> | null = null;
 let contador = 0;
 let desde = 0;
 
@@ -48,19 +47,29 @@ export function salvar(metodo: Pendente["metodo"], caminho: string, corpo: Recor
   agendar(situacao.estado === "falhou" ? NOVA_TENTATIVA : espera);
 }
 
-async function enviarTudo() {
+let vez: Promise<unknown> = Promise.resolve();
+function emSerie<T>(acao: () => Promise<T>): Promise<T> {
+  const minha = vez.then(acao, acao);
+  vez = minha.catch(() => {});
+  return minha;
+}
+
+async function enviarTudo(limite = Infinity) {
   let recusa = "";
   let falhou = "";
   let parado = false;
+  let situacaoGrave = false;
   desde = Date.now();
   for (const [caminho, pendente] of [...pendentes]) {
+    if (pendente.vez > limite) continue;
     try {
       const resposta = await pedir(pendente.metodo, caminho, pendente.corpo);
       respostas.get(caminho)?.(resposta);
     } catch (erro) {
-      const definitivo = erro instanceof ErroApi && (erro.status === 400 || erro.status === 404);
+      const definitivo = erro instanceof ErroApi && (erro.status === 400 || erro.status === 404) && !caminho.endsWith("/texto");
       if (!definitivo) {
-        falhou = (erro as Error).message;
+        situacaoGrave = erro instanceof ErroApi && erro.status >= 400 && erro.status < 500;
+        falhou = erro instanceof ErroApi && erro.status === 404 ? "Este capítulo foi apagado em outro lugar. Recupere em Apagados e o texto será salvo." : (erro as Error).message;
         if (erro instanceof ErroApi && (erro.status === 0 || erro.status === 401)) {
           parado = erro.status === 401;
           break;
@@ -77,7 +86,7 @@ async function enviarTudo() {
   if (!pendentes.size) desde = 0;
   if (falhou) {
     mudar({ ...situacao, estado: "falhou", motivo: falhou });
-    if (!parado) agendar(NOVA_TENTATIVA);
+    if (!parado) agendar(situacaoGrave ? 15_000 : NOVA_TENTATIVA);
     return;
   }
   if (recusa) mudar({ ...situacao, estado: "falhou", motivo: recusa });
@@ -87,10 +96,17 @@ async function enviarTudo() {
 
 export async function esvaziar(): Promise<void> {
   clearTimeout(relogio);
-  while (enviando) await enviando;
-  if (!pendentes.size) return;
-  enviando = enviarTudo().finally(() => (enviando = null));
-  await enviando;
+  await emSerie(async () => {
+    if (pendentes.size) await enviarTudo();
+  });
+}
+
+export function depoisDeSalvar<T>(acao: () => Promise<T>): Promise<T> {
+  const limite = contador;
+  return emSerie(async () => {
+    if (pendentes.size) await enviarTudo(limite);
+    return acao();
+  });
 }
 
 export function usarConta(conta: string, online: boolean) {

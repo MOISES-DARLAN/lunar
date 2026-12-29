@@ -5,7 +5,8 @@ import { pedir } from "../lib/api.ts";
 import { useAviso } from "../lib/aviso.tsx";
 import { abrirExemplo, comecarLivro } from "../lib/comecarLivro.ts";
 import { baixarCopia, trazerCopia } from "../lib/copia.ts";
-import { esvaziar } from "../lib/fila.ts";
+import { esvaziar, haPendentes } from "../lib/fila.ts";
+import { adiantarTexto, guardarLista, listaGuardada, livrosGuardados } from "../lib/guardados.ts";
 import { jaViu } from "../lib/primeiraVez.ts";
 import { caminho, ir } from "../lib/rota.ts";
 import { useSessao } from "../lib/sessao.ts";
@@ -21,8 +22,9 @@ const ASTRO = { width: 440, left: "max(18px, calc(50vw - 622px))", top: 92 };
 
 export function Livros() {
   const { modo, conta } = useSessao();
-  const [livros, setLivros] = useState<LivroNaLista[] | null>(null);
-  const [detalhe, setDetalhe] = useState<Dados | null>(null);
+  const [livros, setLivros] = useState(listaGuardada);
+  const [jaVeio] = useState(() => listaGuardada() !== null);
+  const [detalhe, setDetalhe] = useState<Dados | null>(() => livrosGuardados.get(emDestaque(listaGuardada() ?? [])?.id ?? "") ?? null);
   const [falha, setFalha] = useState("");
   const [renomear, setRenomear] = useState<LivroNaLista | null>(null);
   const [apagar, setApagar] = useState<LivroNaLista | null>(null);
@@ -33,13 +35,18 @@ export function Livros() {
 
   const ler = useCallback(async () => {
     try {
-      await esvaziar();
+      if (haPendentes()) await esvaziar();
       const lidos = await pedir<LivroNaLista[]>("GET", "/livros");
       if (!lidos.length && !jaViu("apresentacao") && modo === "local") return location.replace("#/inicio");
+      guardarLista(lidos);
       setLivros(lidos);
       setFalha("");
       const destaque = emDestaque(lidos);
-      setDetalhe(destaque ? await pedir<Dados>("GET", `/livros/${destaque.id}`) : null);
+      if (!destaque) return setDetalhe(null);
+      if (destaque.ultimo_capitulo) void adiantarTexto(destaque.ultimo_capitulo).catch(() => {});
+      const lido = await pedir<Dados>("GET", `/livros/${destaque.id}`);
+      livrosGuardados.set(destaque.id, lido);
+      setDetalhe(lido);
     } catch (erro) {
       setFalha((erro as Error).message);
     }
@@ -62,8 +69,8 @@ export function Livros() {
 
   return (
     <>
-      <div className="ceu escuro chega" style={{ minHeight: recente || !livros ? 560 : "100vh" }}>
-        <Estrelas /><LuaViva cheia={recente ? 1 : 0.12} inicio={0} className="astro" style={ASTRO} /><Mar altura="130px" />
+      <div className={jaVeio ? "ceu escuro" : "ceu escuro chega"} style={{ minHeight: recente || !livros ? 560 : "100vh" }}>
+        <Estrelas /><LuaViva cheia={recente || !livros ? 1 : 0.12} inicio={jaVeio ? 1 : 0} className="astro" style={ASTRO} /><Mar altura="130px" />
         <Topo parte="livros" avisar={avisar} />
         {falha && <div className="destaque" style={{ display: "block" }}><div className="alerta" role="alert">{falha}</div><button type="button" className="b c" style={{ marginTop: 16 }} onClick={() => void ler()}>Tentar de novo</button></div>}
         {recente && (

@@ -2,6 +2,7 @@ import { useSyncExternalStore } from "react";
 import type { Conta, Sessao } from "../../compartilhado/tipos.ts";
 import { definirModo, pedir } from "./api.ts";
 import { recuperarPendentes, usarConta } from "./fila.ts";
+import { esquecerTudo } from "./guardados.ts";
 
 let sessao: Sessao = { modo: "local", conta: null, robo: null };
 const ouvintes = new Set<() => void>();
@@ -9,6 +10,7 @@ const ouvintes = new Set<() => void>();
 export const sessaoAtual = () => sessao;
 
 function mudar(nova: Sessao) {
+  if (nova.conta?.id !== sessao.conta?.id) esquecerTudo();
   sessao = nova;
   definirModo(nova.modo === "online");
   if (nova.conta) usarConta(nova.conta.id, nova.modo === "online");

@@ -1,8 +1,8 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import type { Livro } from "../../compartilhado/tipos.ts";
 import { baixarCopia } from "../lib/copia.ts";
 import type { PDFPronto } from "../lib/exportar.ts";
-import { baixar, exportarPDF } from "../lib/exportar.ts";
+import { baixar, exportarPDF, prepararPDF } from "../lib/exportar.ts";
 import { useLivro } from "../lib/livro.tsx";
 import { caminho } from "../lib/rota.ts";
 import { Brilho, EscolhaDeCapa, Estrelas, Mar, Tomo } from "../pecas/cena.tsx";
@@ -28,6 +28,7 @@ export function Publicar() {
   const [ocupado, fazer] = useOcupado();
   const tentar = (acao: () => Promise<void>) => void fazer(() => acao().catch((erro: Error) => avisar(erro.message)));
   const mudar = (campos: Partial<Livro>) => mudarLivro(campos);
+  useEffect(() => void prepararPDF(), []);
 
   if (pronto) return (
     <main className="ceu escuro festa chega">

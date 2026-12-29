@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { FASES, faseDoCapitulo } from "../../compartilhado/jornada.ts";
 import type { Capitulo } from "../../compartilhado/tipos.ts";
+import { adiantar } from "../lib/guardados.ts";
 import { useLivro } from "../lib/livro.tsx";
 import { caminho, ir } from "../lib/rota.ts";
 import { Ic } from "../pecas/icones.tsx";
@@ -31,7 +32,7 @@ export function Capitulos() {
         return (
           <li key={c.id} className="capitulo">
             <Lua cheia={CHEIA[fase]} />
-            <div><a href={caminho(livro, "escrever", c.id)}>{nomeDoCapitulo(c, dados.capitulos)}</a><div className="suave">{etapasDe(c.id) || "Nenhuma etapa ligada"}</div></div>
+            <div><a href={caminho(livro, "escrever", c.id)} {...adiantar(c.id)}>{nomeDoCapitulo(c, dados.capitulos)}</a><div className="suave">{etapasDe(c.id) || "Nenhuma etapa ligada"}</div></div>
             <div className="contagem"><b>{FASES[fase]}</b><div className="suave">{palavras(c.palavras)}</div></div>
             <div className="fila" style={{ gap: 2, flexWrap: "nowrap" }}><button type="button" className="b q i" aria-label={`Subir ${nome}`} disabled={ocupado || i === 0} onClick={() => mover(i, i - 1)}><Ic n="cima" /></button><button type="button" className="b q i" aria-label={`Descer ${nome}`} disabled={ocupado || i === ids.length - 1} onClick={() => mover(i, i + 1)}><Ic n="baixo" /></button><button type="button" className="b q i" aria-label={`Apagar ${nome}`} onClick={() => setExcluir(c)}><Ic n="lixo" /></button></div>
           </li>

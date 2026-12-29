@@ -80,7 +80,7 @@ function Ficha({ p }: { p: Personagem }) {
 }
 
 function JanelaDeRelacao({ p, relacao, fechar }: { p: Personagem; relacao: Relacao | null; fechar: () => void }) {
-  const { dados, criar, apagar, executar } = useLivro();
+  const { dados, criar, apagar, mudarJa } = useLivro();
   const souA = !relacao || relacao.a_id === p.id;
   const jaLigados = new Set(dados.relacoes.filter((r) => r.id !== relacao?.id).flatMap((r) => (r.a_id === p.id ? [r.b_id] : r.b_id === p.id ? [r.a_id] : [])));
   const opcoes = dados.personagens.filter((x) => x.id !== p.id && !jaLigados.has(x.id));
@@ -95,7 +95,7 @@ function JanelaDeRelacao({ p, relacao, fechar }: { p: Personagem; relacao: Relac
   if (!opcoes.length) return <Janela titulo={`Ligar ${p.nome} a alguém`} fechar={fechar}><p>{p.nome} já tem ligação com todos os personagens. Abra uma delas para mudar.</p><button type="button" className="b c inicio" onClick={fechar}>Fechar</button></Janela>;
   return (
     <Janela titulo={relacao ? `${p.nome} e ${nomeDoOutro}` : `Ligar ${p.nome} a alguém`} fechar={fechar}>
-      <form className="pilha" onSubmit={(e) => (e.preventDefault(), void concluir(() => (relacao ? executar("PATCH", `/itens/relacoes/${relacao.id}`, campos) : criar("relacoes", campos))))}>
+      <form className="pilha" onSubmit={(e) => (e.preventDefault(), void concluir(() => (relacao ? mudarJa("relacoes", relacao.id, campos) : criar("relacoes", campos))))}>
         <label className="campo">Com quem<select value={outro} onChange={(e) => setOutro(e.target.value)}>{opcoes.map((o) => <option key={o.id} value={o.id}>{o.nome}</option>)}</select></label>
         <div className="duo" style={{ gridTemplateColumns: "1fr 1fr" }}><Campo rotulo={`${nomeDoOutro} é`} valor={outroE} mudar={setOutroE} exemplo="tio, rival, amigo…" /><Campo rotulo={`${p.nome} é`} valor={euSou} mudar={setEuSou} exemplo="sobrinha, rival, amiga…" /></div>
         <Area rotulo="Como se dão" valor={texto} mudar={setTexto} exemplo="Confiam um no outro? O que nunca foi dito?" />

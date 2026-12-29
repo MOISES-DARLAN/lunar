@@ -24,7 +24,7 @@ export function Lugares({ id }: { id: string | null }) {
 }
 
 function Detalhe({ lugar, criarDentro }: { lugar: Lugar; criarDentro: () => void }) {
-  const { dados, mudar, apagar, ligar, executar, avisar } = useLivro();
+  const { dados, mudar, apagar, ligar, mudarJa, avisar } = useLivro();
   const [excluir, setExcluir] = useState(false);
   const descendentes = new Set([lugar.id]);
   for (let antes = 0; antes !== descendentes.size; ) {
@@ -37,7 +37,7 @@ function Detalhe({ lugar, criarDentro }: { lugar: Lugar; criarDentro: () => void
       <EscolherImagem livroId={dados.livro.id} descricao={lugar.nome} avisar={avisar} mudar={(imagem_id) => mudar("lugares", lugar.id, { imagem_id })}>{(ocupado) => <><span className="vista"><Ic n={ocupado ? "relogio" : "imagem"} />{lugar.imagem_id && <img src={`/api/imagens/${lugar.imagem_id}`} alt="" />}</span></>}</EscolherImagem>
       <div style={{ display: "flex", gap: 12, alignItems: "start" }}><Nome rotulo="Nome do lugar" valor={lugar.nome} mudar={(nome) => mudar("lugares", lugar.id, { nome })} vazio="Sem nome" /><Mais rotulo="Opções do lugar" classe="b c i" opcoes={[{ icone: "mais", nome: "Criar dentro deste", fazer: criarDentro }, lugar.imagem_id && { icone: "imagem", nome: "Tirar imagem", fazer: () => mudar("lugares", lugar.id, { imagem_id: null }) }, { icone: "lixo", nome: "Apagar lugar", fazer: () => setExcluir(true) }]} /></div>
       <Escrito rotulo="Descrição" valor={lugar.descricao} mudar={(descricao) => mudar("lugares", lugar.id, { descricao })} exemplo="O que se vê, se ouve e se sente ao chegar?" />
-      <label className="campo">Fica dentro de<select className="leve" value={lugar.pai_id ?? ""} onChange={(e) => void executar("PATCH", `/itens/lugares/${lugar.id}`, { pai_id: e.target.value || null }).catch(() => {})}><option value="">Nenhum outro lugar</option>{dados.lugares.filter((l) => !descendentes.has(l.id)).map((l) => <option key={l.id} value={l.id}>{l.nome}</option>)}</select></label>
+      <label className="campo">Fica dentro de<select className="leve" value={lugar.pai_id ?? ""} onChange={(e) => void mudarJa("lugares", lugar.id, { pai_id: e.target.value || null }).catch(() => {})}><option value="">Nenhum outro lugar</option>{dados.lugares.filter((l) => !descendentes.has(l.id)).map((l) => <option key={l.id} value={l.id}>{l.nome}</option>)}</select></label>
       <Ligados titulo="Quem vive aqui" tipo="pessoa" todos={dados.personagens.map((p) => ({ ...p, detalhe: dados.papeis.find((x) => x.id === p.papel_id)?.nome }))} escolhidos={dados.personagem_lugar.filter((x) => x.lugar_id === lugar.id).map((x) => x.personagem_id)} endereco={(x) => caminho(dados.livro.id, "personagens", x)} mudar={(ids) => void ligar("personagem_lugar", lugar.id, ids).catch(() => {})} vazio={<p className="suave">Nenhum personagem criado ainda.</p>} />
       {excluir && <Confirmar titulo={`Apagar ${lugar.nome}?`} texto={`${filhos ? `${filhos === 1 ? "O lugar que está dentro dele sobe um nível e não some." : `Os ${quantas(filhos, "lugar", "lugares")} que estão dentro dele sobem um nível e não somem.`}` : "A descrição e a imagem somem junto."} Isso não vai para Apagados.`} acao="Apagar lugar" fechar={() => setExcluir(false)} sim={() => apagar("lugares", lugar.id)} />}
     </div>

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { FASES, faseDaEtapa, papeisQueFaltam, preencher } from "../../compartilhado/jornada.ts";
 import type { Etapa } from "../../compartilhado/tipos.ts";
+import { adiantar } from "../lib/guardados.ts";
 import { useLivro } from "../lib/livro.tsx";
 import { caminho, ir } from "../lib/rota.ts";
 import { Estrelas, Trilha } from "../pecas/cena.tsx";
@@ -77,7 +78,7 @@ function Detalhe({ etapa, novaEtapa }: { etapa: Etapa; novaEtapa: () => void }) 
       <aside className="pilha" style={{ gap: 34 }}>
         <div className="convite" data-guia="capitulo">
           <b>{ligados.length ? "O capítulo desta parte" : temRoteiro ? "Já dá para escrever esta parte" : "Quer escrever esta parte?"}</b>
-          {ligados.map((c) => <a key={c.id} className="b p" style={{ maxWidth: "100%", whiteSpace: "normal" }} href={caminho(livro, "escrever", c.id)}>{nomeDoCapitulo(c, dados.capitulos)}<Ic n="seta" /></a>)}
+          {ligados.map((c) => <a key={c.id} className="b p" style={{ maxWidth: "100%", whiteSpace: "normal" }} href={caminho(livro, "escrever", c.id)} {...adiantar(c.id)}>{nomeDoCapitulo(c, dados.capitulos)}<Ic n="seta" /></a>)}
           <button type="button" className={ligados.length ? "b c" : "b p"} disabled={ocupado} onClick={() => void escrever()}>{ligados.length ? "Escrever outro" : "Escrever capítulo"}{!ligados.length && <Ic n="seta" />}</button>
           {outros.length > 0 && <select aria-label="Ligar a um capítulo que já existe" value="" onChange={(e) => e.target.value && void ligar("capitulo_etapa", e.target.value, [...etapasDo(e.target.value), etapa.id]).catch(() => {})}><option value="">Usar um que já existe</option>{outros.map((c) => <option key={c.id} value={c.id}>{nomeDoCapitulo(c, dados.capitulos)}</option>)}</select>}
         </div>
@@ -92,7 +93,7 @@ function Detalhe({ etapa, novaEtapa }: { etapa: Etapa; novaEtapa: () => void }) 
 }
 
 function Editar({ etapa, fechar }: { etapa: Etapa; fechar: () => void }) {
-  const { dados, mudar, criar, apagar, ordenar, executar } = useLivro();
+  const { dados, mudar, mudarJa, criar, apagar, ordenar } = useLivro();
   const [pergunta, setPergunta] = useState("");
   const [excluir, setExcluir] = useState<"etapa" | { id: string } | null>(null);
   const [ocupado, fazer] = useOcupado();
@@ -105,7 +106,7 @@ function Editar({ etapa, fechar }: { etapa: Etapa; fechar: () => void }) {
       [nova[lugar], nova[lugar + passo]] = [nova[lugar + passo], nova[lugar]];
       return ordenar("etapas", nova);
     }
-    await executar("PATCH", `/itens/etapas/${etapa.id}`, { ato: etapa.ato + passo });
+    await mudarJa("etapas", etapa.id, { ato: etapa.ato + passo });
     await ordenar("etapas", ids);
   });
   if (excluir === "etapa") return <Confirmar titulo={`Apagar ${etapa.nome}?`} texto={`Vão junto ${quantas(perguntas.length, "pergunta", "perguntas")} e as respostas. Os capítulos continuam. Se quiser só tirar do caminho, use Pular esta etapa.`} acao="Apagar etapa" fechar={() => setExcluir(null)} sim={async () => { await apagar("etapas", etapa.id); fechar(); }} />;

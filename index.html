@@ -4,10 +4,17 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Lunar</title>
+    <meta name="theme-color" content="#0C2F36" />
+    <style>
+      html { background: #0c2f36; }
+      .abrindo { min-height: 100vh; display: grid; place-items: center; background: #0c2f36; }
+      .abrindo svg { width: 84px; opacity: 0; animation: surge 0.4s 0.25s forwards; }
+      @keyframes surge { to { opacity: 1; } }
+    </style>
     <link rel="icon" href="/icone.svg" type="image/svg+xml" />
   </head>
   <body>
-    <div id="raiz"></div>
+    <div id="raiz"><div class="abrindo" role="status" aria-label="Abrindo a Lunar"><svg viewBox="10 10 80 80" aria-hidden="true"><circle cx="50" cy="50" r="40" fill="#1C525B" /><path d="M50 10A40 40 0 0 1 50 90A23.5 40 0 0 0 50 10Z" fill="#F7D154" /></svg></div></div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>

@@ -68,8 +68,8 @@ export function Criar() {
     () => ({ ...(nome.trim() ? {} : { nome: "Escreva seu nome." }), ...(EMAIL.test(email.trim()) ? {} : { email: "Confira o e-mail." }), ...(senha.length >= MINIMO ? {} : { senha: "A senha precisa de pelo menos 8 caracteres." }), ...(robo && !resposta ? { geral: "Espere a verificação de segurança terminar." } : {}) }),
     async () => {
       const conta = await pedir<Conta>("POST", "/conta", { nome, email, chave: await chaveDaSenha(email, senha), robo: resposta });
-      await assumirConta(conta);
       await comecarLivro().catch(() => ir("#/"));
+      await assumirConta(conta);
     },
   );
   return (

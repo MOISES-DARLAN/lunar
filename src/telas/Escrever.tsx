@@ -9,11 +9,12 @@ import { CAMPOS_DO_PERSONAGEM } from "../../compartilhado/tipos.ts";
 import type { Capitulo, Lugar, Personagem, Versao } from "../../compartilhado/tipos.ts";
 import { pedir } from "../lib/api.ts";
 import { atualizarBase, esvaziar, pendenteDe, salvar } from "../lib/fila.ts";
+import { lerTexto } from "../lib/guardados.ts";
 import { useLivro } from "../lib/livro.tsx";
 import { caminho } from "../lib/rota.ts";
 import { Rosto } from "../pecas/cena.tsx";
 import { Ic } from "../pecas/icones.tsx";
-import { Lua, LuaViva } from "../pecas/LuaViva.tsx";
+import { Lua } from "../pecas/LuaViva.tsx";
 import { CHEIA, Janela, Nome, Situacao, nomeDoCapitulo, palavras, resumir } from "../pecas/pecas.tsx";
 
 const Travessao = Extension.create({ name: "travessao", addInputRules: () => [textInputRule({ find: /--$/, replace: "—" })] });
@@ -32,8 +33,7 @@ export function Escrever({ id }: { id: string }) {
     let vivo = true;
     void (async () => {
       try {
-        await esvaziar();
-        const capitulo = await pedir<Carregado>("GET", `/capitulos/${id}`);
+        const capitulo = await lerTexto(id);
         const pendente = pendenteDe(`/capitulos/${id}/texto`)?.corpo.texto;
         if (vivo) setCarregado({ texto: typeof pendente === "string" ? pendente : capitulo.texto, revisao: capitulo.revisao });
       } catch (motivo) {
@@ -44,7 +44,7 @@ export function Escrever({ id }: { id: string }) {
   }, [id]);
   const capitulo = dados.capitulos.find((c) => c.id === id);
   if (erro || !capitulo) return <main className="pagina"><p className="alerta" role="alert">{erro || "Este capítulo não existe mais."}</p><a className="b c inicio" href={caminho(dados.livro.id, "capitulos")}>Ver os capítulos</a></main>;
-  if (!carregado) return <div className="carregando" role="status" aria-label="Abrindo o capítulo"><LuaViva cheia={1} inicio={0} /></div>;
+  if (!carregado) return <div className="mesa" role="status" aria-label="Abrindo o capítulo" />;
   return <Folha capitulo={capitulo} inicial={carregado} />;
 }
 

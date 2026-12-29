@@ -142,7 +142,7 @@ export function criarApp({ db, arquivos, copias, online }: Opcoes) {
     return c.json({ id }, 201);
   });
   app.post("/api/livros/exemplo", async (c) => c.json(await abrirExemplo(db, c.get("dono")), 201));
-  app.get("/api/livros/:id", async (c) => c.json(await lerTudo(db, await livroDe(c))));
+  app.get("/api/livros/:id", async (c) => c.json(await lerTudo(db, c.req.param("id"), c.get("dono"))));
   app.patch("/api/livros/:id", async (c) => {
     const id = await livroDe(c);
     const mudancas = await validar("livros", id, await corpo(c));
@@ -200,8 +200,13 @@ export function criarApp({ db, arquivos, copias, online }: Opcoes) {
     if (tabela === "perguntas" && (!linha.etapa_id || !String(linha.texto ?? "").trim())) throw new Recusa("Escreva a pergunta.");
     if (tabela === "ideias" && !String(linha.texto ?? "").trim()) throw new Recusa("Escreva a ideia.");
     const id = novoId();
-    await db.gravar([inserir(tabela, { id, livro_id, ...linha, ordem: await proximaOrdem(db, tabela, livro_id) }), tocar(livro_id)]);
-    return c.json({ id }, 201);
+    const nova = { id, livro_id, ...linha };
+    const campos = Object.keys(nova);
+    const [[criada]] = await db.consultar([
+      sql(`INSERT INTO ${tabela} (${campos.join(", ")}, ordem) VALUES (${campos.map(() => "?").join(", ")}, (SELECT COALESCE(MAX(ordem), 0) + 1 FROM ${tabela} WHERE livro_id = ?)) RETURNING *`, ...Object.values(nova), livro_id),
+      tocar(livro_id),
+    ]);
+    return c.json({ id, linha: criada }, 201);
   });
   app.post("/api/ideias/:id/transformar", async (c) => {
     const ideia = await linhaDe(c, "ideias");

@@ -67,7 +67,7 @@ export async function comecar(db: Banco, livroId: string, r: { mundo: string; no
   if (comandos.length) await db.gravar(comandos);
 }
 
-export async function lerTudo(db: Banco, livroId: string): Promise<Dados> {
+export async function lerTudo(db: Banco, livroId: string, dono?: string): Promise<Dados> {
   const de = (tabela: string, ordem: string, colunas = "*", filtro = "") => sql(`SELECT ${colunas} FROM ${tabela} WHERE livro_id = ?${filtro} ORDER BY ${ordem}`, livroId);
   const [livros, ideias, papeis, personagens, relacoes, lugares, etapas, perguntas, capitulos, personagem_lugar, etapa_personagem, etapa_lugar, capitulo_etapa, importacoes] = await db.consultar([
     sql("SELECT * FROM livros WHERE id = ?", livroId),
@@ -85,7 +85,7 @@ export async function lerTudo(db: Banco, livroId: string): Promise<Dados> {
     de("capitulo_etapa", "rowid", "*", " AND capitulo_id IN (SELECT id FROM capitulos WHERE apagado_em IS NULL)"),
     sql("SELECT id, criado_em, desfeita, json_extract(registro, '$.quantos') AS itens FROM importacoes WHERE livro_id = ? ORDER BY criado_em DESC, rowid DESC LIMIT 1", livroId),
   ]);
-  if (!livros[0]) throw new Recusa("Este livro não existe mais.", 404);
+  if (!livros[0] || (dono !== undefined && (livros[0].dono_id !== dono || livros[0].apagado_em !== null))) throw new Recusa("Este livro não existe mais.", 404);
   const ultima = importacoes[0];
   return {
     livro: livros[0], ideias, papeis, personagens, relacoes, lugares, etapas, perguntas, capitulos, personagem_lugar, etapa_personagem, etapa_lugar, capitulo_etapa,
