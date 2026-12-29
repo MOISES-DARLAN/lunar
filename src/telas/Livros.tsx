@@ -2,7 +2,9 @@ import { useCallback, useEffect, useState } from "react";
 import type { LivroNaLista } from "../../compartilhado/tipos.ts";
 import { pedir } from "../lib/api.ts";
 import { esvaziar } from "../lib/fila.ts";
+import { jaViu } from "../lib/primeiraVez.ts";
 import { caminho, ir } from "../lib/rota.ts";
+import { Capa } from "../pecas/Capa.tsx";
 import { Campo, Confirmar, Janela, Lua, palavras, quantas } from "../pecas/pecas.tsx";
 
 export function Livros() {
@@ -16,7 +18,9 @@ export function Livros() {
   const ler = useCallback(async () => {
     try {
       await esvaziar();
-      setLivros(await pedir<LivroNaLista[]>("GET", "/livros"));
+      const lidos = await pedir<LivroNaLista[]>("GET", "/livros");
+      if (!lidos.length && !jaViu("apresentacao")) return location.replace("#/apresentacao");
+      setLivros(lidos);
       setErro("");
     } catch (motivo) {
       setErro((motivo as Error).message);
@@ -36,6 +40,19 @@ export function Livros() {
   };
   const criar = () => tentar(async () => ir(caminho((await pedir<{ id: string }>("POST", "/livros", { titulo })).id, "comecar")));
 
+  const exemplo = () => tentar(async () => {
+    const { id, etapa } = await pedir<{ id: string; etapa: string | null }>("POST", "/livros/exemplo", {});
+    ir(caminho(id, "enredo", etapa));
+  });
+  const [recente, ...outros] = livros ?? [];
+  const resumo = (l: LivroNaLista) => `${l.autor === "Livro de exemplo" ? "Livro de exemplo, " : ""}${l.capitulos ? `${quantas(l.capitulos, "capítulo", "capítulos")}, ${palavras(l.palavras).toLowerCase()}` : "sem capítulos ainda"}`.replace(/^./, (c) => c.toUpperCase());
+  const acoes = (l: LivroNaLista) => (
+    <>
+      <button type="button" className="simples" onClick={() => (setTitulo(l.titulo), setRenomear(l))}>Renomear</button>
+      <button type="button" className="simples" onClick={() => setApagar(l)}>Apagar</button>
+    </>
+  );
+
   return (
     <div className="entrada">
       <aside>
@@ -48,24 +65,33 @@ export function Livros() {
           <div className="fila pontas"><h1>Meus livros</h1><button type="button" className="principal" onClick={() => (setTitulo(""), setCriando(true))}>Novo livro</button></div>
           {erro && <div className="erro" role="alert">{erro} <button type="button" className="simples" onClick={() => void ler()}>Tentar de novo</button></div>}
           {livros?.length === 0 && (
-            <div className="vazio"><h2>Nenhum livro ainda</h2><p>Basta a vontade de escrever. A Lunar faz quatro perguntas para dar o primeiro passo.</p><button type="button" className="principal" onClick={() => setCriando(true)}>Começar meu livro</button></div>
+            <div className="vazio"><h2>Seu primeiro livro começa aqui</h2><p>Basta a vontade de escrever. A Lunar faz quatro perguntas para dar o primeiro passo.</p><div className="fila"><button type="button" className="principal" onClick={() => void criar()}>Começar meu livro</button><button type="button" className="segundo" onClick={() => void exemplo()}>Explorar um livro de exemplo</button></div></div>
           )}
-          {livros && livros.length > 0 && (
+          {recente && (
+            <section className="continuar">
+              <Capa titulo={recente.titulo} autor={recente.autor} imagemId={recente.capa_id} />
+              <div>
+                <div><h2>{recente.titulo}</h2><p className="suave">{resumo(recente)}</p></div>
+                <a className="principal" href={caminho(recente.id, recente.palavras ? "capitulos" : "enredo")}>Continuar</a>
+                <div className="fila">{acoes(recente)}</div>
+              </div>
+            </section>
+          )}
+          {outros.length > 0 && (
             <ul className="linhas">
-              {livros.map((l) => (
+              {outros.map((l) => (
                 <li key={l.id}>
-                  <div className="capinha">{l.capa_id && <img src={`/api/imagens/${l.capa_id}`} alt="" />}</div>
+                  <Capa titulo={l.titulo} autor={l.autor} imagemId={l.capa_id} />
                   <div className="cresce">
                     <a href={caminho(l.id, "enredo")} style={{ font: "700 25px/1.2 var(--livro)", textDecoration: "none", overflowWrap: "anywhere" }}>{l.titulo}</a>
-                    <div className="suave">{l.capitulos ? `${quantas(l.capitulos, "capítulo", "capítulos")}, ${palavras(l.palavras).toLowerCase()}` : "Sem capítulos ainda"}</div>
+                    <div className="suave">{resumo(l)}</div>
                   </div>
-                  <button type="button" className="simples" onClick={() => (setTitulo(l.titulo), setRenomear(l))}>Renomear</button>
-                  <button type="button" className="simples" onClick={() => setApagar(l)}>Apagar</button>
+                  {acoes(l)}
                 </li>
               ))}
             </ul>
           )}
-          <a href="#/copias" className="inicio">Cópias de segurança</a>
+          <div className="fila" style={{ gap: "8px 28px" }}><a href="#/copias">Cópias de segurança</a><a href="#/apresentacao">Rever a apresentação</a>{livros && livros.length > 0 && <button type="button" className="simples" onClick={() => void exemplo()}>Abrir livro de exemplo</button>}</div>
         </div>
       </main>
       {criando && (

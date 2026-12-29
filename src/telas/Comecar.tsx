@@ -1,15 +1,16 @@
 import { useState } from "react";
-import type { Fase } from "../../compartilhado/jornada.ts";
 import { useLivro } from "../lib/livro.tsx";
 import { caminho, ir } from "../lib/rota.ts";
 import { Campo } from "../pecas/pecas.tsx";
-import { Lua } from "../pecas/pecas.tsx";
+import { LuaViva } from "../pecas/LuaViva.tsx";
 
-const FASE_DO_PASSO: Fase[] = [0, 1, 2, 2, 3];
+const CHEIA = [0.1, 0.32, 0.54, 0.78, 1];
 const VAZIO = "Em branco por enquanto";
 
 export function Comecar() {
-  const { dados, executar } = useLivro();
+  const { dados, executar, mudarLivro } = useLivro();
+  const semTitulo = dados.livro.titulo === "Livro sem título";
+  const [nomeDoLivro, setNomeDoLivro] = useState(semTitulo ? "" : dados.livro.titulo);
   const [passo, setPasso] = useState(0);
   const [nome, setNome] = useState("");
   const [respostas, setRespostas] = useState(["", "", "", ""]);
@@ -26,6 +27,7 @@ export function Comecar() {
   const terminar = async () => {
     setOcupado(true);
     try {
+      if (nomeDoLivro.trim()) mudarLivro({ titulo: nomeDoLivro.trim() });
       if (nome.trim() || respostas.some((r) => r.trim())) {
         await executar("POST", `/livros/${dados.livro.id}/comecar`, { mundo: respostas[0], nome, quem: respostas[1], quer: respostas[2], obstaculo: respostas[3] });
       }
@@ -41,7 +43,7 @@ export function Comecar() {
     <div className="entrada">
       <aside>
         <a href="#/" style={{ color: "#fff", font: "800 34px/1 var(--livro)", textDecoration: "none" }}>Lunar</a>
-        <Lua fase={FASE_DO_PASSO[passo]} tamanho={300} muda />
+        <LuaViva cheia={CHEIA[passo]} inicio={0} />
         <p style={{ color: "#D5E3E4" }}>A lua enche conforme sua história ganha forma. Nenhuma resposta é definitiva: tudo pode mudar depois.</p>
       </aside>
       <main>
@@ -68,6 +70,7 @@ export function Comecar() {
                 <li key={onde} style={{ alignItems: "flex-start" }}><b style={{ flex: "0 0 130px" }}>{onde}</b><span className={texto.trim() ? "cresce escrito" : "cresce suave"}>{texto.trim() || VAZIO}</span></li>
               ))}
             </ul>
+            <Campo rotulo="Título do livro" valor={nomeDoLivro} mudar={setNomeDoLivro} exemplo="Pode decidir depois" limite={300} />
             <div className="fila"><button type="button" className="principal" onClick={terminar} disabled={ocupado}>Guardar e ver o enredo</button><button type="button" className="simples" onClick={() => setPasso(3)}>Rever respostas</button></div>
           </div>
         )}

@@ -7,6 +7,7 @@ import { nomeDoArquivo } from "../compartilhado/nomes.ts";
 import type { Banco, Linha } from "./banco.ts";
 import { Recusa, agora, inserir, listar, novoId, proximaOrdem, transacao, um } from "./banco.ts";
 import type { Copias } from "./copias.ts";
+import { abrirExemplo } from "./exemplo.ts";
 import { desfazerImportacao, ficaEmCirculo, importarDaIA } from "./ia.ts";
 import { comecar, criarLivro, exportarLivro, guardarImagem, lerTudo } from "./livros.ts";
 
@@ -102,6 +103,10 @@ export function criarApp({ db, pasta, copias }: { db: Banco; pasta: string; copi
   app.post("/api/livros", async (c) => {
     const dados = await corpo(c);
     return c.json({ id: criarLivro(db, typeof dados.titulo === "string" ? dados.titulo.slice(0, 300) : "") }, 201);
+  });
+  app.post("/api/livros/exemplo", (c) => {
+    const id = abrirExemplo(db);
+    return c.json({ id, etapa: um(db, "SELECT id FROM etapas WHERE livro_id = ? AND nome = 'Mentor'", id)?.id ?? null }, 201);
   });
   app.get("/api/livros/:id", (c) => c.json(lerTudo(db, c.req.param("id"))));
   app.patch("/api/livros/:id", async (c) => {

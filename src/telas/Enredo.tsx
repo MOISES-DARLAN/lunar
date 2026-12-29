@@ -25,7 +25,7 @@ export function Enredo({ id }: { id: string | null }) {
           <a className="segundo" href={caminho(livro, "ia")}>Organizar com uma IA</a>
         </div>
         {etapas.length > 0 && (
-          <div className="trilho">
+          <div className="trilho" data-guia="luas">
             <div style={{ minWidth: etapas.length * 84 }}>
               <div className="atos" style={{ gridTemplateColumns: atos.map((a) => `${a.quantas}fr`).join(" ") }}>{atos.map((a) => <div key={a.nome}>{a.nome}</div>)}</div>
               <div style={{ position: "relative" }}>
@@ -93,7 +93,7 @@ function Detalhe({ etapa, novaEtapa }: { etapa: Etapa; novaEtapa: () => void }) 
           <h2 style={{ fontSize: 34 }}>{etapa.nome}</h2>
           {etapa.pulada ? <div className="bloco"><p>Você pulou esta etapa. O que já foi escrito nela continua guardado.</p><button type="button" className="segundo inicio" onClick={() => mudar("etapas", etapa.id, { pulada: 0 })}>Voltar a usar esta etapa</button></div> : null}
           {etapa.explica.trim() && <details><summary>O que acontece nesta parte</summary><p className="texto2" style={{ marginTop: 6, maxWidth: "62ch" }}>{preencher(etapa.explica, dados)}</p></details>}
-          {perguntas.map((p) => <Area key={p.id} rotulo={preencher(p.texto, dados)} valor={p.resposta} mudar={(resposta) => mudar("perguntas", p.id, { resposta })} exemplo="Ainda não sei" />)}
+          {perguntas.map((p, i) => <div key={p.id} data-guia={i === 0 ? "pergunta" : undefined}><Area rotulo={preencher(p.texto, dados)} valor={p.resposta} mudar={(resposta) => mudar("perguntas", p.id, { resposta })} exemplo="Ainda não sei" /></div>)}
           {faltam.map((p) => (
             <div key={p.id} className="fila pontas" style={{ padding: "16px 20px", borderRadius: 4, background: "var(--lilas)" }}><span>Este livro ainda não tem {p.nome.toLocaleLowerCase("pt-BR")}.</span><a className="segundo" href={caminho(livro, "personagens", `novo-${p.id}`)}>Criar {p.nome.toLocaleLowerCase("pt-BR")}</a></div>
           ))}
@@ -102,7 +102,7 @@ function Detalhe({ etapa, novaEtapa }: { etapa: Etapa; novaEtapa: () => void }) 
         <aside className="pilha" style={{ gap: 26 }}>
           <Etiquetas titulo="Quem aparece" tipo="pessoa" todos={dados.personagens} escolhidos={dados.etapa_personagem.filter((l) => l.etapa_id === etapa.id).map((l) => l.personagem_id)} endereco={(x) => caminho(livro, "personagens", x)} mudar={(ids) => void ligar("etapa_personagem", etapa.id, ids).catch(() => {})} />
           <Etiquetas titulo="Onde acontece" tipo="lugar" todos={dados.lugares} escolhidos={dados.etapa_lugar.filter((l) => l.etapa_id === etapa.id).map((l) => l.lugar_id)} endereco={(x) => caminho(livro, "lugares", x)} mudar={(ids) => void ligar("etapa_lugar", etapa.id, ids).catch(() => {})} />
-          <div className="pilha junto">
+          <div className="pilha junto" data-guia="capitulo">
             <h3>Capítulo</h3>
             {ligados.map((c) => <a key={c.id} href={caminho(livro, "escrever", c.id)} className="escrito">{nomeDoCapitulo(c, dados.capitulos)}</a>)}
             <button type="button" className={ligados.length ? "segundo inicio" : "principal inicio"} disabled={ocupado} onClick={() => void escrever()}>{ligados.length ? "Escrever outro capítulo" : "Escrever capítulo"}</button>

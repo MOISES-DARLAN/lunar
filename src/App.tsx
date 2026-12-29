@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import { ProvedorDoLivro, useLivro } from "./lib/livro.tsx";
-import { caminho, useRota } from "./lib/rota.ts";
+import { caminho, ir, useRota } from "./lib/rota.ts";
+import { jaViu, marcarVisto } from "./lib/primeiraVez.ts";
+import { Passeio } from "./pecas/Passeio.tsx";
 import { Situacao } from "./pecas/pecas.tsx";
+import { Apresentacao } from "./telas/Apresentacao.tsx";
 import { Capitulos } from "./telas/Capitulos.tsx";
 import { Comecar } from "./telas/Comecar.tsx";
 import { Copias } from "./telas/Copias.tsx";
@@ -37,7 +40,7 @@ export function App({ recuperados }: { recuperados: number }) {
   }, [mostra]);
 
   const faixa = mostra && <div role="status" className="aviso">Recuperei o que não tinha dado tempo de salvar da última vez.</div>;
-  if (!rota.livro) return <>{rota.parte === "copias" ? <Copias /> : <Livros />}{faixa}</>;
+  if (!rota.livro) return <>{rota.parte === "copias" ? <Copias /> : rota.parte === "apresentacao" ? <Apresentacao /> : <Livros />}{faixa}</>;
   if (erro) {
     return (
       <div className="pagina">
@@ -56,6 +59,7 @@ export function App({ recuperados }: { recuperados: number }) {
 
 function Partes({ parte, item }: { parte: string; item: string | null }) {
   const { dados } = useLivro();
+  const [passeio, setPasseio] = useState(() => !jaViu("passeio"));
   useEffect(() => {
     document.title = `${dados.livro.titulo} | Lunar`;
     return () => void (document.title = "Lunar");
@@ -71,11 +75,12 @@ function Partes({ parte, item }: { parte: string; item: string | null }) {
       <div className="menu">
         <header><div className="marca">Lunar</div><div className="titulo">{dados.livro.titulo}</div></header>
         <nav aria-label="Partes do livro">
-          {PARTES.map(([id, nome]) => <a key={id} href={caminho(dados.livro.id, id)} aria-current={id === atual ? "page" : undefined}>{nome}</a>)}
+          {PARTES.map(([id, nome]) => <a key={id} href={caminho(dados.livro.id, id)} data-guia={id === "pdf" ? "pdf" : ["ideias", "personagens", "lugares"].includes(id) ? "fichas" : undefined} aria-current={id === atual ? "page" : undefined}>{nome}</a>)}
         </nav>
-        <footer><Situacao /><a href="#/">Meus livros</a></footer>
+        <footer><div data-guia="situacao"><Situacao /></div><button type="button" onClick={() => (ir(caminho(dados.livro.id, "enredo")), setPasseio(true))}>Como usar</button><a href="#/">Meus livros</a></footer>
       </div>
       {parte === "ideias" ? <Ideias /> : parte === "personagens" ? <Personagens id={item} /> : parte === "lugares" ? <Lugares id={item} /> : parte === "capitulos" ? <Capitulos /> : parte === "pdf" ? <Publicar /> : parte === "ia" ? <IA /> : <Enredo id={item} />}
+      {passeio && parte === "enredo" && dados.etapas.length > 0 && <Passeio fechar={() => (marcarVisto("passeio"), setPasseio(false))} />}
     </div>
   );
 }

@@ -290,6 +290,21 @@ test("importar da IA só faz o marcado, e desfazer preserva o que a pessoa mexeu
   fim();
 });
 
+test("livro de exemplo vem preenchido, abre uma vez só e pode ser apagado", async () => {
+  const { pedir, fim } = montar();
+  const id = (await pedir("POST", "/livros/exemplo", {})).corpo.id;
+  assert.equal((await pedir("POST", "/livros/exemplo", {})).corpo.id, id);
+  const d = (await pedir("GET", `/livros/${id}`)).corpo as Dados;
+  assert.equal(d.personagens.length, 4);
+  assert.equal(d.relacoes.length, 3);
+  assert.equal(d.lugares.filter((l) => l.pai_id).length, 4);
+  assert.equal(d.perguntas.filter((p) => p.resposta).length, 9);
+  assert.deepEqual(d.capitulos.map((c) => faseDaEtapa(d.capitulo_etapa.find((l) => l.capitulo_id === c.id)!.etapa_id, d)), [3, 2, 1]);
+  assert.equal((await pedir("DELETE", `/livros/${id}`)).status, 200);
+  assert.notEqual((await pedir("POST", "/livros/exemplo", {})).corpo.id, id);
+  fim();
+});
+
 test("servidor recusa outro endereço e outro site", async () => {
   const { pedir, fim } = montar();
   assert.equal((await pedir("GET", "/livros", undefined, { host: "mal.com" })).status, 403);
