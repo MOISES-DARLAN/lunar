@@ -42,7 +42,7 @@ function Robo({ chave, mudar }: { chave: string; mudar: (resposta: string) => vo
   const [falhou, setFalhou] = useState(false);
   useEffect(() => {
     let vivo = true;
-    const montar = () => vivo && alvo.current && !alvo.current.childElementCount && window.turnstile?.render(alvo.current, { sitekey: chave, language: "pt-br", callback: mudar, "expired-callback": () => mudar("") });
+    const montar = () => vivo && alvo.current && !alvo.current.childElementCount && window.turnstile?.render(alvo.current, { sitekey: chave, language: "pt-br", theme: "light", size: "flexible", callback: mudar, "expired-callback": () => mudar("") });
     if (window.turnstile) montar();
     else {
       const script = document.createElement("script");
