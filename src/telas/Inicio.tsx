@@ -6,6 +6,7 @@ import type { CapaEscolhida } from "../lib/primeiraVez.ts";
 import { ir } from "../lib/rota.ts";
 import { useSessao } from "../lib/sessao.ts";
 import { EscolhaDeCapa, Estrelas, Mar, Marca, Rosto, Tomo, Trilha, capaDe } from "../pecas/cena.tsx";
+import { Assinatura } from "../pecas/Assinatura.tsx";
 import { Ic } from "../pecas/icones.tsx";
 import { Lua, LuaViva } from "../pecas/LuaViva.tsx";
 
@@ -66,15 +67,15 @@ export function Inicio() {
       <div className="ceu capa-site escuro chega">
         <Estrelas /><LuaViva cheia={1} inicio={0.3} className="astro" /><Mar altura="30%" />
         <header className="barra-site"><Marca para="#/inicio" /><button type="button" className="b q some" onClick={() => rolar("como")}>Como funciona</button><button type="button" className="b q some" onClick={() => rolar("capas")}>Capas</button>{dentro ? <a className="b c" href="#/">Meus livros</a> : <a className="b c" href="#/entrar">Entrar</a>}</header>
-        <div className="chamada"><h1>Existe um livro que só você pode escrever</h1><p>A Lunar organiza suas ideias, mostra o próximo passo da história e entrega o livro pronto para alguém ler.</p><button type="button" className="b p g" onClick={() => void comecar()}>Começar meu livro<Ic n="seta" /></button>{erro && <p className="alerta" role="alert">{erro}</p>}</div>
+        <div className="chamada"><h1>Existe um livro que só você pode escrever</h1><p>A Artifex Lunar organiza suas ideias, mostra o próximo passo da história e entrega o livro pronto para alguém ler.</p><button type="button" className="b p g" onClick={() => void comecar()}>Começar meu livro<Ic n="seta" /></button>{erro && <p className="alerta" role="alert">{erro}</p>}</div>
         <div className="fileira" aria-hidden="true">{FILEIRA.map((l) => <Tomo key={l.titulo} livro={l} />)}</div>
       </div>
       <section className="faixa" id="como"><div className="miolo"><h2>Escreva com a história inteira ao lado</h2><p className="lead">Quem está na cena, onde ela acontece e o que precisa acontecer. Tudo à vista, enquanto você escreve.</p><Moldura><Escrita /></Moldura></div></section>
       <section className="ceu escuro faixa"><div className="miolo"><div className="dois"><h2>Nunca mais trave na página em branco</h2><p style={{ fontSize: 21, color: "#D5E3E4" }}>Doze etapas guiam a história do início ao fim. Escolha uma lua e veja a pergunta que ela faz.</p></div><Trilha paradas={PARADAS} atual={String(etapa)} abrir={(id) => setEtapa(Number(id))} /><div className="resposta" aria-live="polite"><b>{ETAPAS[etapa][3]}</b><p>{ETAPAS[etapa][4] || "Cada etapa traz perguntas sobre a sua história. Você responde quando souber, e a resposta vira o roteiro do capítulo."}</p></div></div></section>
       <section className="faixa" id="capas" style={{ background: "var(--lilas2)" }}><div className="miolo atelie claro" style={{ "--anel": "#F1EDFA" } as React.CSSProperties}><Tomo livro={capaDe(capa.capa_desenho, capa.capa_cor, capa.titulo.trim() || "Sua história", conta?.nome || "Seu nome")} /><div className="pilha" style={{ gap: 28 }}><div><h2>Já dá para ver na estante</h2><p className="lead">Dê um título e escolha a capa. Tudo pode mudar depois.</p></div><label className="campo" style={{ maxWidth: 460 }}>Título da sua história<input type="text" maxLength={80} placeholder="Sua história" value={capa.titulo} onChange={(e) => mudarCapa({ titulo: e.target.value })} /></label><EscolhaDeCapa desenho={capa.capa_desenho} cor={capa.capa_cor} mudar={mudarCapa} /><button type="button" className="b p g inicio" onClick={() => void comecar()}>Começar com esta capa<Ic n="seta" /></button></div></div></section>
-      <section className="faixa"><div className="miolo promessas"><div><h3>Cada palavra é sua</h3><p>A Lunar pergunta e organiza. Ela nunca escreve a história no seu lugar.</p></div><div><h3>Nada se perde</h3><p>Tudo é salvo enquanto você digita, com versões para voltar atrás quando quiser.</p></div><div><h3>Termina em livro</h3><p>Capa, sumário, capítulos e contracapa em um PDF pronto para enviar ou imprimir.</p></div></div></section>
+      <section className="faixa"><div className="miolo promessas"><div><h3>Cada palavra é sua</h3><p>A Lunar pergunta e organiza. Ela nunca escreve a história no seu lugar.</p></div><div><h3>Seu texto fica salvo</h3><p>Ele é guardado enquanto você digita, e cada capítulo tem versões anteriores para voltar atrás.</p></div><div><h3>Termina em livro</h3><p>Capa, sumário, capítulos e contracapa em um PDF pronto para enviar ou imprimir.</p></div></div></section>
       <section className="ceu escuro fecho"><Estrelas /><Lua cheia={1} className="astro" /><Mar altura="120px" /><h2>A primeira linha pode ser hoje</h2><button type="button" className="b p g" onClick={() => void comecar()}>Começar meu livro<Ic n="seta" /></button></section>
-      <footer className="rodape"><Marca para="#/inicio" /><a className="b q" style={{ color: "#D5E3E4" }} href="#/privacidade">{modo === "online" ? "Privacidade" : "Seus textos e a privacidade"}</a></footer>
+      <footer className="rodape"><Marca para="#/inicio" /><Assinatura solta /><a className="b q" style={{ color: "#D5E3E4" }} href="#/privacidade">{modo === "online" ? "Privacidade" : "Seus textos e a privacidade"}</a></footer>
     </main>
   );
 }

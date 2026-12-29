@@ -39,7 +39,7 @@ export function Capitulos() {
         );
       })}</ol>}
       {sem.length > 0 && <section className="pilha"><h2 style={{ fontSize: 34 }}>Partes da história ainda sem capítulo</h2><div className="fila">{sem.map((e) => <a key={e.id} className="b c" href={caminho(livro, "enredo", e.id)}>{e.nome}</a>)}</div></section>}
-      {excluir && <Confirmar titulo={`Apagar ${nomeDoCapitulo(excluir, dados.capitulos)}?`} texto={excluir.palavras ? `${palavras(excluir.palavras)} saem do livro. O capítulo fica em Apagados por 30 dias.` : "Este capítulo ainda não tem texto."} acao="Apagar capítulo" fechar={() => setExcluir(null)} sim={() => apagar("capitulos", excluir.id)} />}
+      {excluir && <Confirmar titulo={`Apagar ${nomeDoCapitulo(excluir, dados.capitulos)}?`} texto={excluir.palavras ? `${palavras(excluir.palavras)} saem do livro. O capítulo fica em Apagados por 30 dias.` : "Este capítulo está sem texto. Se ele já teve algum, fica em Apagados por 30 dias."} acao="Apagar capítulo" fechar={() => setExcluir(null)} sim={() => apagar("capitulos", excluir.id)} />}
     </main>
   );
 }

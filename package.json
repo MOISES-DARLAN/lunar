@@ -1,7 +1,7 @@
 {
   "name": "lunar",
-  "version": "2.0.1",
-  "description": "Ambiente de escrita para livros de ficção, da ideia ao PDF",
+  "version": "2.1.0",
+  "description": "Artifex Lunar: ambiente de escrita para livros de ficção, da ideia ao PDF",
   "license": "SEE LICENSE IN README.md",
   "private": true,
   "type": "module",

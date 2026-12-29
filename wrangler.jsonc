@@ -6,7 +6,7 @@
   "workers_dev": true,
   "preview_urls": false,
   "placement": { "region": "aws:us-east-1" },
-  "assets": { "directory": "dist", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*"] },
+  "assets": { "binding": "ASSETS", "directory": "dist", "not_found_handling": "single-page-application", "run_worker_first": ["/api/*", "/", "/index.html"] },
   "d1_databases": [{ "binding": "DB", "database_name": "lunar", "database_id": "2a31f48f-70fb-4deb-ae5f-42d3d0d53e5b", "migrations_dir": "migrations" }],
   "triggers": { "crons": ["17 6 * * *"] },
   "vars": { "LIMITE_DE_CONTAS": "50", "ROBO_CHAVE": "0x4AAAAAAHIRjSqK5oGUjkNi" }

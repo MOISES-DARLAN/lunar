@@ -105,7 +105,7 @@ function base(titulo: string, autor: string): Omit<TDocumentDefinitions, "conten
   return {
     pageSize: { width: LARGURA, height: ALTURA },
     pageMargins: MARGEM,
-    info: { title: titulo, author: autor, creator: "Lunar" },
+    info: { title: titulo, author: autor, creator: "Artifex Lunar" },
     language: "pt-BR",
     defaultStyle: { font: "Alegreya", fontSize: 11.5, lineHeight: 1.28, color: TINTA },
   } as Omit<TDocumentDefinitions, "content">;

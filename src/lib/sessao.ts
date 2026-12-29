@@ -23,14 +23,15 @@ export async function abrirSessao(): Promise<number> {
 }
 
 export async function assumirConta(conta: Conta): Promise<void> {
-  mudar({ ...sessao, conta });
+  mudar({ ...sessao, conta, cuida: false });
+  void pedir<Sessao>("GET", "/sessao").then((nova) => nova.conta?.id === sessao.conta?.id && mudar({ ...sessao, cuida: nova.cuida }), () => {});
   await recuperarPendentes();
 }
 
 export const mudarConta = (conta: Conta) => mudar({ ...sessao, conta });
 
 export function esquecerConta() {
-  mudar({ ...sessao, conta: null });
+  mudar({ ...sessao, conta: null, cuida: false });
 }
 
 export function useSessao(): Sessao {

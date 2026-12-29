@@ -6,7 +6,7 @@ const PASSOS = [
   { alvo: "pergunta", titulo: "Responda o que já souber", texto: "Cada resposta vira o roteiro do capítulo. O que ficar em branco pode esperar." },
   { alvo: "fichas", titulo: "Ideias, pessoas e lugares", texto: "Guarde aqui tudo o que imaginar. As fichas aparecem sozinhas nas perguntas e ao lado do texto." },
   { alvo: "capitulo", titulo: "Daqui você começa a escrever", texto: "O capítulo abre com o roteiro, os personagens e os lugares da cena bem ao lado." },
-  { alvo: "situacao", titulo: "Tudo é salvo sozinho", texto: "Este aviso mostra a hora do último salvamento. Também há uma cópia para cada dia de escrita." },
+  { alvo: "situacao", titulo: "Tudo é salvo sozinho", texto: "Este aviso mostra a hora do último salvamento. Na escrita, dá para voltar a versões anteriores do capítulo." },
   { alvo: "pdf", titulo: "E no fim, um livro", texto: "Monte a capa e exporte o PDF quando quiser, mesmo com um capítulo só." },
 ];
 

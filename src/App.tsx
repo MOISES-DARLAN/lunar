@@ -92,8 +92,8 @@ function Partes() {
   const [passeio, setPasseio] = useState(() => !jaViu("passeio"));
   useEffect(() => void trazerEscrita(), []);
   useEffect(() => {
-    document.title = `${dados.livro.titulo} | Lunar`;
-    return () => void (document.title = "Lunar");
+    document.title = `${dados.livro.titulo} | Artifex Lunar`;
+    return () => void (document.title = "Artifex Lunar");
   }, [dados.livro.titulo]);
   if (parte === "comecar") return <Comecar />;
   if (parte === "escrever" && item) return <Suspense fallback={<div className="mesa" />}><Escrever key={item} id={item} /></Suspense>;

@@ -8,7 +8,10 @@ import { ir } from "../lib/rota.ts";
 import { chaveDaSenha, esquecerConta, mudarConta, useSessao } from "../lib/sessao.ts";
 import { Ic } from "../pecas/icones.tsx";
 import { Campo, Janela, Senha, quantas, useOcupado } from "../pecas/pecas.tsx";
+import { Assinatura } from "../pecas/Assinatura.tsx";
 import { Topo } from "../pecas/Topo.tsx";
+
+const megas = (bytes: number) => bytes < 1e5 ? "Menos de 0,1 MB" : `${(bytes / 1e6).toLocaleString("pt-BR", { maximumFractionDigits: 1 })} MB`;
 
 export function TelaDaConta() {
   const conta = useSessao().conta!;
@@ -19,10 +22,11 @@ export function TelaDaConta() {
   const [atual, setAtual] = useState("");
   const [nova, setNova] = useState("");
   const [aparelhos, setAparelhos] = useState(1);
+  const [espaco, setEspaco] = useState<{ espaco: number; limite: number } | null>(null);
   const [fim, setFim] = useState(false);
   const [ocupado, fazer] = useOcupado();
   const trocouEmail = email.trim().toLowerCase() !== conta.email;
-  const lerAparelhos = () => pedir<{ aparelhos: number }>("GET", "/conta").then((r) => setAparelhos(r.aparelhos), () => {});
+  const lerAparelhos = () => pedir<{ aparelhos: number; espaco: number; limite: number }>("GET", "/conta").then((r) => (setAparelhos(r.aparelhos), setEspaco(r)), () => {});
   useEffect(() => void lerAparelhos(), []);
   const tentar = (acao: () => Promise<string>) => fazer(async () => {
     try {
@@ -61,8 +65,10 @@ export function TelaDaConta() {
           <div><button className="b c" disabled={ocupado}>Trocar senha</button></div>
         </form>
         <section className="quadro linha"><div><h2>Aparelhos</h2><p>{aparelhos > 1 ? `Sua conta está aberta em ${aparelhos} aparelhos.` : "Sua conta está aberta só aqui."}</p></div>{aparelhos > 1 && <button type="button" className="b c" disabled={ocupado} onClick={() => void tentar(async () => { await pedir("POST", "/conta/sair-dos-outros", {}); await lerAparelhos(); return "Os outros aparelhos saíram da conta."; })}>Sair dos outros</button>}</section>
+        {espaco && <section className="quadro"><div><h2>Espaço</h2><p>{megas(espaco.espaco)} de {megas(espaco.limite)} usados. Imagens pesam mais do que texto, e o que está em Apagados também conta.</p></div><meter className="espaco" min={0} max={espaco.limite} value={espaco.espaco} aria-label="Espaço usado" /></section>}
         <section className="quadro linha"><div><h2>Apagar a conta</h2><p>Remove seus dados e todos os seus livros. <a className="no-texto" href="#/privacidade">Como cuidamos dos seus textos</a></p></div><button type="button" className="b q" onClick={() => setFim(true)}><Ic n="lixo" />Apagar conta</button></section>
       </main>
+      <Assinatura />
       {fim && <Fim conta={conta} fechar={() => setFim(false)} />}
       {aviso}
     </>

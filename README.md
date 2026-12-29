@@ -1,6 +1,6 @@
-# Lunar
+# Artifex Lunar
 
-A Lunar é um ambiente de escrita para livros de ficção. Ela reúne ideias, personagens, lugares e enredo em um só lugar, usa a jornada do herói como guia e exporta o livro pronto em PDF.
+A Artifex Lunar é um ambiente de escrita para livros de ficção. Ela reúne ideias, personagens, lugares e enredo em um só lugar, usa a jornada do herói como guia e exporta o livro pronto em PDF.
 
 Quem escreve é a pessoa. A Lunar pergunta, organiza e lembra.
 

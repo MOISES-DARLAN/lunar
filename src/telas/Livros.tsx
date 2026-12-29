@@ -1,13 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { faseDaEtapa } from "../../compartilhado/jornada.ts";
-import type { Dados, LivroNaLista } from "../../compartilhado/tipos.ts";
+import type { Dados, LivroNaLista, PedidoDeSenha } from "../../compartilhado/tipos.ts";
 import { pedir } from "../lib/api.ts";
+import { Pedidos } from "./Pedidos.tsx";
 import { useAviso } from "../lib/aviso.tsx";
 import { abrirExemplo, comecarLivro } from "../lib/comecarLivro.ts";
 import { baixarCopia, trazerCopia } from "../lib/copia.ts";
 import { esvaziar, haPendentes } from "../lib/fila.ts";
 import { adiantarTexto, guardarLista, listaGuardada, livrosGuardados } from "../lib/guardados.ts";
-import { jaViu } from "../lib/primeiraVez.ts";
+import { jaViu, lerRascunho } from "../lib/primeiraVez.ts";
 import { caminho, ir } from "../lib/rota.ts";
 import { useSessao } from "../lib/sessao.ts";
 import { Arte, Estrelas, Mar, Tomo, capaDe } from "../pecas/cena.tsx";
@@ -15,13 +16,21 @@ import { Ic } from "../pecas/icones.tsx";
 import { Lua, LuaViva } from "../pecas/LuaViva.tsx";
 import { CHEIA, Campo, Confirmar, Janela, Mais, palavras, quantas, useOcupado } from "../pecas/pecas.tsx";
 import type { Opcao } from "../pecas/pecas.tsx";
+import { Assinatura } from "../pecas/Assinatura.tsx";
 import { Topo } from "../pecas/Topo.tsx";
 
 const emDestaque = (livros: LivroNaLista[]) => livros.find((l) => l.autor !== "Livro de exemplo") ?? livros[0];
+const entradaDe = (l: LivroNaLista): [string, string?] => (l.ultimo_capitulo ? ["escrever", l.ultimo_capitulo] : [lerRascunho(l.id) ? "comecar" : "enredo"]);
 const ASTRO = { width: 440, left: "max(18px, calc(50vw - 622px))", top: 92 };
 
 export function Livros() {
-  const { modo, conta } = useSessao();
+  const { modo, conta, cuida } = useSessao();
+  const [pedidos, setPedidos] = useState<PedidoDeSenha[]>([]);
+  const [verPedidos, setVerPedidos] = useState(false);
+  const lerPedidos = useCallback(async () => setPedidos(await pedir<PedidoDeSenha[]>("GET", "/pedidos-de-senha")), []);
+  useEffect(() => {
+    if (cuida) void lerPedidos().catch(() => {});
+  }, [cuida, lerPedidos]);
   const [livros, setLivros] = useState(listaGuardada);
   const [jaVeio] = useState(() => listaGuardada() !== null);
   const [detalhe, setDetalhe] = useState<Dados | null>(() => livrosGuardados.get(emDestaque(listaGuardada() ?? [])?.id ?? "") ?? null);
@@ -72,6 +81,7 @@ export function Livros() {
       <div className={jaVeio ? "ceu escuro" : "ceu escuro chega"} style={{ minHeight: recente || !livros ? 560 : "100vh" }}>
         <Estrelas /><LuaViva cheia={recente || !livros ? 1 : 0.12} inicio={jaVeio ? 1 : 0} className="astro" style={ASTRO} /><Mar altura="130px" />
         <Topo parte="livros" avisar={avisar} />
+        {pedidos.length > 0 && <button type="button" className="b p" style={{ margin: "0 56px" }} onClick={() => setVerPedidos(true)}><Ic n="ajuda" />{quantas(pedidos.length, "pessoa pediu nova senha", "pessoas pediram nova senha")}</button>}
         {falha && <div className="destaque" style={{ display: "block" }}><div className="alerta" role="alert">{falha}</div><button type="button" className="b c" style={{ marginTop: 16 }} onClick={() => void ler()}>Tentar de novo</button></div>}
         {recente && (
           <section className="destaque">
@@ -80,7 +90,7 @@ export function Livros() {
               <h1>{recente.titulo}</h1>
               <p className="info">{resumo(recente)}.{parou ? ` Você está em ${parou.nome}.` : ""}</p>
               <div className="luas12" style={{ minHeight: 32, flexWrap: "wrap" }} role="img" aria-label={detalhe ? `${etapas.filter((e) => faseDaEtapa(e.id, detalhe) === 3).length} de ${etapas.length} etapas prontas` : undefined}>{detalhe && etapas.map((e) => <Lua key={e.id} cheia={CHEIA[faseDaEtapa(e.id, detalhe)]} />)}</div>
-              <div className="fila"><a className="b p g" href={recente.ultimo_capitulo ? caminho(recente.id, "escrever", recente.ultimo_capitulo) : caminho(recente.id, "enredo")}>{recente.ultimo_capitulo ? "Continuar escrevendo" : "Continuar"}<Ic n="seta" /></a><Mais lado="esq" rotulo="Mais opções do livro" classe="b c i g" opcoes={opcoes(recente)} /></div>
+              <div className="fila"><a className="b p g" href={caminho(recente.id, ...entradaDe(recente))}>{recente.ultimo_capitulo ? "Continuar escrevendo" : "Continuar"}<Ic n="seta" /></a><Mais lado="esq" rotulo="Mais opções do livro" classe="b c i g" opcoes={opcoes(recente)} /></div>
             </div>
           </section>
         )}
@@ -98,11 +108,13 @@ export function Livros() {
           <div className="prateleira">
             <div className="vol novo"><button type="button" disabled={ocupado} onClick={() => tentar(comecarLivro)}><div className="arte"><Ic n="mais" /></div><strong>Novo livro</strong><small>Comece com quatro perguntas</small></button></div>
             {outros.map((l) => (
-              <div key={l.id} className="vol"><a href={caminho(l.id, l.palavras ? "capitulos" : "enredo")}><Arte livro={l} /><strong>{l.titulo}</strong><small>{l.autor === "Livro de exemplo" ? "Livro de exemplo" : resumo(l)}</small></a><div className="opcoes"><Mais rotulo={`Opções de ${l.titulo}`} opcoes={opcoes(l)} /></div></div>
+              <div key={l.id} className="vol"><a href={caminho(l.id, lerRascunho(l.id) ? "comecar" : l.palavras ? "capitulos" : "enredo")}><Arte livro={l} /><strong>{l.titulo}</strong><small>{l.autor === "Livro de exemplo" ? "Livro de exemplo" : resumo(l)}</small></a><div className="opcoes"><Mais rotulo={`Opções de ${l.titulo}`} opcoes={opcoes(l)} /></div></div>
             ))}
           </div>
         </section>
       )}
+      {verPedidos && <Pedidos pedidos={pedidos} reler={lerPedidos} fechar={() => setVerPedidos(false)} />}
+      <Assinatura />
       <input ref={arquivo} type="file" accept=".json" hidden aria-label="Arquivo do livro" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) tentar(async () => { avisar("Trazendo o livro…"); ir(caminho(await trazerCopia(f), "capitulos")); }); }} />
       {renomear && (
         <Janela titulo="Renomear livro" fechar={() => setRenomear(null)}>

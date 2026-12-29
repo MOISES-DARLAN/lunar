@@ -22,7 +22,7 @@ const app = criarApp({ db, arquivos: naPasta(PASTA), copias: new Copias(db, PAST
 app.use("/*", serveStatic({ root: fileURLToPath(new URL("../dist", import.meta.url)) }));
 
 const servidor = serve({ fetch: app.fetch, port: PORTA, hostname: "127.0.0.1" }, () => {
-  console.log(`\n  Lunar ligada em ${ENDERECO}\n\n  Deixe esta janela aberta enquanto escreve. Para desligar, feche a janela.\n`);
+  console.log(`\n  Artifex Lunar ligada em ${ENDERECO}\n\n  Deixe esta janela aberta enquanto escreve. Para desligar, feche a janela.\n`);
   abrirNavegador();
 });
 servidor.on("error", (erro: NodeJS.ErrnoException) => {

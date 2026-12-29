@@ -5,6 +5,7 @@ export type Comando = { sql: string; valores: Valor[] };
 export interface Banco {
   consultar(comandos: Comando[]): Promise<Linha[][]>;
   gravar(comandos: Comando[]): Promise<number[]>;
+  tamanho?(): number;
 }
 
 export const sql = (texto: string, ...valores: Valor[]): Comando => ({ sql: texto, valores });
@@ -29,12 +30,14 @@ export async function proximaOrdem(db: Banco, tabela: string, livroId: string): 
 export const agora = () => new Date().toISOString();
 export const novoId = () => crypto.randomUUID();
 
-type Status = 400 | 401 | 403 | 404 | 409 | 429;
+type Status = 400 | 401 | 403 | 404 | 409 | 413 | 429;
 
 export class Recusa extends Error {
   status: Status;
-  constructor(mensagem: string, status: Status = 400) {
+  pedeRobo: boolean;
+  constructor(mensagem: string, status: Status = 400, pedeRobo = false) {
     super(mensagem);
     this.status = status;
+    this.pedeRobo = pedeRobo;
   }
 }

@@ -4,3 +4,4 @@ dados
 .temp
 *.log
 .wrangler
+.dev.vars

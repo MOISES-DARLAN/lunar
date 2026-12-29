@@ -24,7 +24,7 @@ async function entrarComo(pedir: Pedir, nome: string, letra = "a") {
 
 test("sem entrar, nada responde além da sessão", async () => {
   const { pedir, fim } = await montar("nuvem", online());
-  assert.deepEqual((await pedir("GET", "/sessao")).corpo, { modo: "online", conta: null, robo: null });
+  assert.deepEqual((await pedir("GET", "/sessao")).corpo, { modo: "online", conta: null, robo: null, cuida: false });
   for (const [m, c] of [["GET", "/livros"], ["POST", "/livros"], ["GET", "/apagados"], ["GET", "/conta"], ["POST", "/conta/apagar"], ["POST", "/copias/arquivo"]]) assert.equal((await pedir(m, c, m === "GET" ? undefined : {})).status, 401, c);
   assert.equal((await pedir("GET", "/livros", undefined, { cookie: `lunar_sessao=${"x".repeat(43)}` })).status, 401);
   fim();
@@ -143,8 +143,59 @@ test("robô barrado e criação em série limitada", async () => {
   const criar = (i: number, robo?: string) => pedir("POST", "/conta", { nome: "x", email: `x${i}@exemplo.com`, chave: chave("a"), robo });
   assert.equal((await criar(0)).status, 403);
   assert.equal((await criar(0, "robô")).status, 403);
-  for (let i = 1; i <= 6; i++) assert.equal((await criar(i, "gente")).status, 201);
-  assert.equal((await criar(9, "gente")).status, 429);
+  for (let i = 1; i <= 18; i++) assert.equal((await criar(i, "gente")).status, 201);
+  assert.equal((await criar(99, "gente")).status, 429);
+  fim();
+});
+
+test("errar a senha de alguém não tranca a conta da pessoa", async () => {
+  const { pedir, fim } = await montar("nuvem", online({ robo: { chave: "k", confere: async (r: string) => r === "gente" } }));
+  await pedir("POST", "/conta", { nome: "Ana", email: "ana@exemplo.com", chave: chave("a"), robo: "gente" });
+  const entrar = (letra: string, ip: string, robo?: string) => pedir("POST", "/entrar", { email: "ana@exemplo.com", chave: chave(letra), robo }, { "cf-connecting-ip": ip });
+  for (let i = 0; i < 70; i++) await entrar("x", `10.0.0.${i % 14}`);
+  const semProva = await entrar("a", "200.1.1.1");
+  assert.deepEqual([semProva.status, semProva.corpo.robo], [403, true]);
+  assert.equal((await entrar("a", "200.1.1.1", "gente")).status, 200);
+  fim();
+});
+
+test("cada conta tem um limite de espaço e continua podendo liberar", async () => {
+  const { pedir, fim } = await montar("nuvem", online({ espacoPorConta: 60_000 }));
+  const ana = await entrarComo(pedir, "ana");
+  const bia = await entrarComo(pedir, "bia");
+  const livro = (await ana.meu("POST", "/livros", {})).corpo.id;
+  const cap = (await ana.meu("POST", `/livros/${livro}/novo/capitulos`, { titulo: "x" })).corpo.id;
+  for (let i = 0; i < 12; i++) assert.equal((await ana.meu("PUT", `/capitulos/${cap}/texto`, { texto: doc(`${"p ".repeat(5000)}${i}`), base: i })).status, 200, `salvamento ${i}`);
+  const foto = new Uint8Array(40_000).fill(7);
+  foto.set([0xff, 0xd8, 0xff]);
+  assert.equal((await ana.meu("POST", `/livros/${livro}/imagens`, foto)).status, 413);
+  assert.equal((await ana.meu("PUT", `/capitulos/${cap}/texto`, { texto: doc("p ".repeat(40_000)), base: 12 })).status, 413);
+  assert.equal((await ana.meu("GET", `/capitulos/${cap}`)).corpo.revisao, 12);
+  const { espaco, limite } = (await ana.meu("GET", "/conta")).corpo;
+  assert.ok(espaco > 10_000 && espaco < limite);
+  assert.equal((await bia.meu("POST", "/livros", {})).status, 201);
+  await ana.meu("DELETE", `/livros/${livro}`);
+  await ana.meu("DELETE", `/apagados/livros/${livro}`);
+  assert.equal((await ana.meu("POST", "/livros", {})).status, 201);
+  fim();
+});
+
+test("só quem cuida vê os pedidos de senha e gera o link", async () => {
+  const dono = { limiteDeContas: 5, robo: null, quemCuida: "" };
+  const { pedir, fim } = await montar("nuvem", { online: dono });
+  const moi = await entrarComo(pedir, "moi");
+  const ana = await entrarComo(pedir, "ana");
+  dono.quemCuida = moi.id;
+  await pedir("POST", "/esqueci", { email: "ana@exemplo.com" });
+  assert.equal((await ana.meu("GET", "/sessao")).corpo.cuida, false);
+  assert.equal((await moi.meu("GET", "/sessao")).corpo.cuida, true);
+  assert.equal((await ana.meu("GET", "/pedidos-de-senha")).status, 404);
+  const [pedido] = (await moi.meu("GET", "/pedidos-de-senha")).corpo;
+  assert.deepEqual([pedido.email, pedido.com_link, "token_hash" in pedido], ["ana@exemplo.com", 0, false]);
+  assert.equal((await ana.meu("POST", `/pedidos-de-senha/${pedido.id}/link`, {})).status, 404);
+  const { token } = (await moi.meu("POST", `/pedidos-de-senha/${pedido.id}/link`, {})).corpo;
+  assert.equal((await pedir("POST", "/nova-senha", { token, chave: chave("n") })).status, 200);
+  assert.equal((await moi.meu("GET", "/pedidos-de-senha")).corpo.length, 0);
   fim();
 });
 
@@ -163,7 +214,7 @@ test("apagados somem depois de 30 dias, e só eles", async () => {
   fim();
 });
 
-test("banco da versão 1 abre na versão 2 sem perder nada", async () => {
+test("banco da versão 1 abre na versão nova sem perder nada", async () => {
   const { DatabaseSync } = await import("node:sqlite");
   const { mkdtempSync, readFileSync, readdirSync, rmSync } = await import("node:fs");
   const { abrirSqlite } = await import("../servidor/sqlite.ts");
@@ -177,7 +228,7 @@ test("banco da versão 1 abre na versão 2 sem perder nada", async () => {
   const d = await lerTudo(db, "l");
   assert.deepEqual([d.livro.titulo, d.livro.capa_cor, d.capitulos[0].palavras], ["Antigo", "petroleo", 9]);
   assert.equal((await um(db, "SELECT dono_id FROM livros"))?.dono_id, "local");
-  assert.ok(readdirSync(pasta).some((a) => a.startsWith("antes-da-versao-2")));
+  assert.ok(readdirSync(pasta).some((a) => a.startsWith("antes-da-versao-")));
   db.fechar();
   rmSync(pasta, { recursive: true, force: true });
 });

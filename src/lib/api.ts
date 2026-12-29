@@ -1,8 +1,10 @@
 export class ErroApi extends Error {
   status: number;
-  constructor(mensagem: string, status: number) {
+  robo: boolean;
+  constructor(mensagem: string, status: number, robo = false) {
     super(mensagem);
     this.status = status;
+    this.robo = robo;
   }
 }
 
@@ -26,6 +28,6 @@ export async function pedir<T>(metodo: string, caminho: string, corpo?: unknown)
   const dados = await resposta.json().catch(() => null);
   if (dados === null) throw new ErroApi(resposta.status >= 500 ? "A Lunar não respondeu agora. Vou tentar de novo." : semConexao(), resposta.status >= 500 ? 503 : 0);
   if (resposta.status === 401) window.dispatchEvent(new Event(VENCEU));
-  if (!resposta.ok) throw new ErroApi((dados as { erro?: string }).erro ?? "Não deu para concluir. Tente de novo.", resposta.status);
+  if (!resposta.ok) throw new ErroApi((dados as { erro?: string }).erro ?? "Não deu para concluir. Tente de novo.", resposta.status, Boolean((dados as { robo?: boolean }).robo));
   return dados as T;
 }

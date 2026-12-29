@@ -7,8 +7,9 @@ import type { Arquivos } from "./arquivos.ts";
 import type { Banco, Comando, Linha } from "./banco.ts";
 import { Recusa, agora, inserir, listar, novoId, proximaOrdem, sql, um } from "./banco.ts";
 import type { Online } from "./contas.ts";
-import { contaDaSessao, rotasDeConta } from "./contas.ts";
+import { contaDaSessao, rotasDeConta, sessaoOnline } from "./contas.ts";
 import type { Copias } from "./copias.ts";
+import { reservarEspaco } from "./espaco.ts";
 import { abrirExemplo } from "./exemplo.ts";
 import { desfazerImportacao, ficaEmCirculo, importarDaIA } from "./ia.ts";
 import { comecar, exportarLivro, lerTudo, limparApagados, livroNovo, restaurarLivro } from "./livros.ts";
@@ -48,7 +49,7 @@ export function criarApp({ db, arquivos, copias, online }: Opcoes) {
   type C = Context<Ambiente>;
 
   app.onError((erro, c) => {
-    if (erro instanceof Recusa) return c.json({ erro: erro.message }, erro.status);
+    if (erro instanceof Recusa) return c.json({ erro: erro.message, ...(erro.pedeRobo ? { robo: true } : {}) }, erro.status);
     console.error(erro);
     return c.json({ erro: "A Lunar não conseguiu concluir. Nada foi perdido; tente de novo." }, 500);
   });
@@ -68,13 +69,17 @@ export function criarApp({ db, arquivos, copias, online }: Opcoes) {
       const conta = await contaDaSessao(db, c);
       if (!conta) return c.json({ erro: "Entre na sua conta para continuar." }, 401);
       c.set("dono", conta.id);
+      if (["POST", "PUT", "PATCH"].includes(c.req.method) && !caminho.startsWith("/api/conta")) {
+        const pesado = c.req.method !== "PATCH" && (caminho.includes("/imagens") || caminho === "/api/copias/arquivo");
+        await reservarEspaco(db, conta.id, (await c.req.arrayBuffer()).byteLength, pesado, online.espacoPorConta);
+      }
     }
     await proximo();
     if (!c.res.headers.has("cache-control")) c.header("cache-control", "no-store");
   });
 
   app.get("/api/sessao", async (c) => {
-    const sessao: Sessao = online ? { modo: "online", conta: await contaDaSessao(db, c), robo: online.robo?.chave ?? null } : { modo: "local", conta: { id: LOCAL, nome: "", email: "" }, robo: null };
+    const sessao: Sessao = online ? await sessaoOnline(db, c, online) : { modo: "local", conta: { id: LOCAL, nome: "", email: "" }, robo: null };
     return c.json(sessao);
   });
   if (online) rotasDeConta(app as unknown as Hono, db, online);
@@ -291,7 +296,7 @@ export function criarApp({ db, arquivos, copias, online }: Opcoes) {
         const ultima = await um<{ criado_em: string; igual: number }>(db, "SELECT criado_em, texto = ? AS igual FROM versoes WHERE capitulo_id = ? ORDER BY criado_em DESC, rowid DESC LIMIT 1", atual.texto, atual.id);
         const velha = !ultima || Date.now() - Date.parse(ultima.criado_em) > INTERVALO_DE_VERSAO;
         const encolheu = palavras < atual.palavras * 0.7 && atual.palavras - palavras > 10;
-        if ((velha || encolheu || conflito || dados.guardar === true) && !ultima?.igual) {
+        if ((velha || encolheu || palavras === 0 || conflito || dados.guardar === true) && !ultima?.igual) {
           comandos.push(
             sql("INSERT INTO versoes (id, livro_id, capitulo_id, texto, palavras, criado_em) SELECT ?, livro_id, id, texto, palavras, ? FROM capitulos WHERE id = ? AND revisao = ?", novoId(), agora(), atual.id, atual.revisao),
             sql("DELETE FROM versoes WHERE capitulo_id = ? AND id NOT IN (SELECT id FROM versoes WHERE capitulo_id = ? ORDER BY criado_em DESC, rowid DESC LIMIT ?)", atual.id, atual.id, VERSOES_GUARDADAS),
@@ -367,7 +372,7 @@ export function criarApp({ db, arquivos, copias, online }: Opcoes) {
     if (!NOVAS.includes(tabela)) throw new Recusa("Pedido inválido.", 404);
     const linha = await linhaDe(c, tabela);
     const comandos =
-      tabela === "capitulos" && Number(linha.palavras) > 0
+      tabela === "capitulos" && (Number(linha.palavras) > 0 || (await um(db, "SELECT id FROM versoes WHERE capitulo_id = ? LIMIT 1", linha.id)))
         ? [sql("UPDATE capitulos SET apagado_em = ? WHERE id = ?", agora(), linha.id)]
         : [
             ...(tabela === "lugares" ? [sql("UPDATE lugares SET pai_id = ? WHERE pai_id = ?", linha.pai_id, linha.id)] : []),

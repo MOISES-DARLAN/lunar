@@ -9,7 +9,8 @@ export type Apagados = {
   capitulos: (Omit<DaCapa, "titulo"> & { id: string; titulo: string; palavras: number; apagado_em: string; livro_id: string; livro: string })[];
 };
 export type Conta = { id: string; nome: string; email: string };
-export type Sessao = { modo: "local" | "online"; conta: Conta | null; robo: string | null };
+export type Sessao = { modo: "local" | "online"; conta: Conta | null; robo: string | null; cuida?: boolean };
+export type PedidoDeSenha = { id: string; nome: string; email: string; criado_em: string; com_link: number };
 export type Ideia = { id: string; texto: string; virou_tipo: "personagem" | "lugar" | "etapa" | null; virou_id: string | null; ordem: number };
 export type Papel = { id: string; nome: string; chave: string | null; ordem: number };
 export type Personagem = {

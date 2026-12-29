@@ -132,6 +132,22 @@ caso("texto encolhido, conflito e apagado deixam versão ou cópia", async ({ pe
   assert.equal(textos[0].texto, doc("outra aba escreveu"));
 });
 
+caso("capítulo esvaziado e apagado volta com as versões", async ({ pedir }) => {
+  const { novo, ler } = await livroPronto(pedir);
+  const cap = await novo("capitulos", { titulo: "Curto" });
+  await pedir("PUT", `/capitulos/${cap}/texto`, { texto: doc("só cinco palavras bem aqui"), base: 0 });
+  await pedir("PUT", `/capitulos/${cap}/texto`, { texto: doc("agora são outras cinco palavras"), base: 1 });
+  await pedir("PUT", `/capitulos/${cap}/texto`, { texto: JSON.stringify({ type: "doc", content: [{ type: "paragraph" }] }), base: 2 });
+  await pedir("DELETE", `/itens/capitulos/${cap}`);
+  assert.equal((await pedir("GET", "/apagados")).corpo.capitulos[0].id, cap);
+  await pedir("POST", `/apagados/capitulos/${cap}/recuperar`, {});
+  assert.equal((await pedir("GET", `/capitulos/${cap}/versoes`)).corpo.length, 2);
+  const vazio = await novo("capitulos", { titulo: "Nunca escrito" });
+  await pedir("DELETE", `/itens/capitulos/${vazio}`);
+  assert.equal((await pedir("GET", "/apagados")).corpo.capitulos.length, 0);
+  assert.equal((await ler()).capitulos.length, 1);
+});
+
 caso("copiar e restaurar um livro não perde nada", async ({ pedir }) => {
   const { id, novo, ler } = await livroPronto(pedir);
   const a = await novo("personagens", { nome: "Nara" });

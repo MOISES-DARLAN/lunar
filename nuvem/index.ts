@@ -6,7 +6,7 @@ import type { BaseD1 } from "../servidor/d1.ts";
 import { D1 } from "../servidor/d1.ts";
 import { limparApagados } from "../servidor/livros.ts";
 
-type Ambiente = { DB: BaseD1; LIMITE_DE_CONTAS?: string; ROBO_CHAVE?: string; ROBO_SEGREDO?: string };
+type Ambiente = { DB: BaseD1; ASSETS: { fetch(pedido: Request): Promise<Response> }; QUEM_CUIDA?: string; LIMITE_DE_CONTAS?: string; ROBO_CHAVE?: string; ROBO_SEGREDO?: string };
 
 function robo(env: Ambiente): Online["robo"] {
   const { ROBO_CHAVE: chave, ROBO_SEGREDO: segredo } = env;
@@ -24,7 +24,13 @@ let app: ReturnType<typeof criarApp> | undefined;
 
 export default {
   fetch(pedido: Request, env: Ambiente) {
-    app ??= criarApp({ db: new D1(env.DB), arquivos: noBanco, online: { limiteDeContas: Number(env.LIMITE_DE_CONTAS ?? 50), robo: robo(env) } });
+    const endereco = new URL(pedido.url);
+    if (endereco.protocol === "http:" && endereco.hostname !== "localhost" && endereco.hostname !== "127.0.0.1") {
+      endereco.protocol = "https:";
+      return Response.redirect(endereco.href, 301);
+    }
+    if (!endereco.pathname.startsWith("/api/")) return env.ASSETS.fetch(pedido);
+    app ??= criarApp({ db: new D1(env.DB), arquivos: noBanco, online: { limiteDeContas: Number(env.LIMITE_DE_CONTAS ?? 50), robo: robo(env), quemCuida: env.QUEM_CUIDA } });
     return app.fetch(pedido);
   },
   async scheduled(_evento: unknown, env: Ambiente) {

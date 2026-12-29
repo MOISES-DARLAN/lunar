@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { guardarRascunho, lerRascunho } from "../lib/primeiraVez.ts";
 import { useLivro } from "../lib/livro.tsx";
 import { caminho, ir } from "../lib/rota.ts";
 import { useSessao } from "../lib/sessao.ts";
@@ -13,11 +14,12 @@ const SEM_TITULO = "Livro sem título";
 export function Comecar() {
   const { dados, executar, mudarLivro } = useLivro();
   const conta = useSessao().conta;
-  const [passo, setPasso] = useState(0);
-  const [nome, setNome] = useState("");
-  const [respostas, setRespostas] = useState(["", "", "", ""]);
-  const [titulo, setTitulo] = useState(dados.livro.titulo === SEM_TITULO ? "" : dados.livro.titulo);
-  const [autor, setAutor] = useState(dados.livro.autor || conta?.nome || "");
+  const [antes] = useState(() => lerRascunho(dados.livro.id));
+  const [passo, setPasso] = useState(Math.min(4, Math.max(0, Number(antes?.passo) || 0)));
+  const [nome, setNome] = useState(antes?.nome ?? "");
+  const [respostas, setRespostas] = useState(antes?.respostas ?? ["", "", "", ""]);
+  const [titulo, setTitulo] = useState(antes?.titulo || (dados.livro.titulo === SEM_TITULO ? "" : dados.livro.titulo));
+  const [autor, setAutor] = useState(antes?.autor || dados.livro.autor || conta?.nome || "");
   const [ocupado, fazer] = useOcupado();
   const perguntas = [
     ["Como é o mundo da sua história?", "Pode ser um reino inventado ou uma cidade igual à sua, com uma única coisa diferente.", "Um deserto onde o mar é guardado em potes…"],
@@ -25,12 +27,16 @@ export function Comecar() {
     [`O que ${nome.trim() || "essa pessoa"} mais quer?`, "Um desejo simples já serve. É ele que faz a história andar.", "Ver o mar de verdade, uma vez que seja…"],
     ["O que está no caminho?", "Pode ser alguém, um lugar, uma lei, um medo. Quanto mais difícil, melhor a história.", "A avó, que jurou nunca abrir pote nenhum…"],
   ];
+  const jaComecou = dados.personagens.length > 0 || dados.lugares.length > 0;
+  useEffect(() => {
+    guardarRascunho(dados.livro.id, jaComecou ? null : { passo, nome, respostas, titulo, autor });
+  }, [dados.livro.id, jaComecou, passo, nome, respostas, titulo, autor]);
   const terminar = () => fazer(async () => {
     mudarLivro({ titulo: titulo.trim() || SEM_TITULO, autor: autor.trim() });
     if (nome.trim() || respostas.some((r) => r.trim())) await executar("POST", `/livros/${dados.livro.id}/comecar`, { mundo: respostas[0], nome, quem: respostas[1], quer: respostas[2], obstaculo: respostas[3] });
+    guardarRascunho(dados.livro.id, null);
     ir(caminho(dados.livro.id, "enredo"));
   });
-  const jaComecou = dados.personagens.length > 0 || dados.lugares.length > 0;
   const capa = { ...dados.livro, titulo: titulo.trim() || "Sua história", autor };
   return (
     <Porta cheia={<LuaViva cheia={jaComecou ? 1 : [0.12, 0.36, 0.6, 0.82, 1][passo]} inicio={0} className="astro" style={ASTRO} />} giro={passo === 4 ? "rotateY(-6deg) scale(1.05)" : undefined} livro={capa}>

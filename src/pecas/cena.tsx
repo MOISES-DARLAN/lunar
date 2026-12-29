@@ -30,7 +30,7 @@ export const Brilho = ({ largura = 210 }: { largura?: number }) => (
   <div className="brilho" style={{ left: "50%", width: largura }} aria-hidden="true">{[92, 64, 78, 40, 54, 22].map((w) => <i key={w} style={{ width: `${w}%` }} />)}</div>
 );
 
-export const Marca = ({ para = "#/" }: { para?: string }) => <a className="marca" href={para}><Lua cheia={0.3} />Lunar</a>;
+export const Marca = ({ para = "#/" }: { para?: string }) => <a className="marca" href={para}><Lua cheia={0.3} />Artifex Lunar</a>;
 
 export function Arte({ livro, semTexto }: { livro: DaCapa; semTexto?: boolean }) {
   const tintas = CORES[ehCor(livro.capa_cor) ? livro.capa_cor : "petroleo"];

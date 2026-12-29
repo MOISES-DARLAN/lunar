@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import type { Conta } from "../../compartilhado/tipos.ts";
-import { pedir } from "../lib/api.ts";
+import { ErroApi, pedir } from "../lib/api.ts";
 import { comecarLivro } from "../lib/comecarLivro.ts";
 import { esvaziar, recuperarPendentes } from "../lib/fila.ts";
 import { capaEscolhida } from "../lib/primeiraVez.ts";
@@ -37,12 +37,23 @@ function useEnvio(conferir: () => Erros, enviar: () => Promise<void>) {
   return { erros, ocupado, aoEnviar };
 }
 
-function Robo({ chave, mudar }: { chave: string; mudar: (resposta: string) => void }) {
+type Verificacao = { resposta: string; mudar: (resposta: string) => void; vez: number; refazer: () => void };
+
+function useVerificacao(): Verificacao {
+  const [resposta, mudar] = useState("");
+  const [vez, setVez] = useState(0);
+  return { resposta, mudar, vez, refazer: () => (mudar(""), setVez((v) => v + 1)) };
+}
+
+function Robo({ chave, verificacao: { mudar, vez } }: { chave: string; verificacao: Verificacao }) {
   const alvo = useRef<HTMLDivElement>(null);
   const [falhou, setFalhou] = useState(false);
   useEffect(() => {
+    let caixa: string | undefined;
     let vivo = true;
-    const montar = () => vivo && alvo.current && !alvo.current.childElementCount && window.turnstile?.render(alvo.current, { sitekey: chave, language: "pt-br", theme: "light", size: "flexible", callback: mudar, "expired-callback": () => mudar("") });
+    const montar = () => {
+      if (vivo && alvo.current) caixa = window.turnstile?.render(alvo.current, { sitekey: chave, language: "pt-br", theme: "light", size: "flexible", callback: mudar, "expired-callback": () => mudar("") });
+    };
     if (window.turnstile) montar();
     else {
       const script = document.createElement("script");
@@ -51,8 +62,11 @@ function Robo({ chave, mudar }: { chave: string; mudar: (resposta: string) => vo
       script.onerror = () => vivo && setFalhou(true);
       document.head.append(script);
     }
-    return () => void (vivo = false);
-  }, [chave, mudar]);
+    return () => {
+      vivo = false;
+      if (caixa) window.turnstile?.remove(caixa);
+    };
+  }, [chave, mudar, vez]);
   return falhou ? <p className="alerta" role="alert">Não consegui carregar a verificação de segurança. Confira a conexão e recarregue a página.</p> : <div ref={alvo} className="estado-robo" />;
 }
 
@@ -62,12 +76,17 @@ export function Criar() {
   const [nome, setNome] = useState("");
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
-  const [resposta, setResposta] = useState("");
+  const verificacao = useVerificacao();
+  const { resposta } = verificacao;
   const feitos = [nome.trim(), EMAIL.test(email.trim()), senha.length >= MINIMO].filter(Boolean).length;
   const { erros, ocupado, aoEnviar } = useEnvio(
     () => ({ ...(nome.trim() ? {} : { nome: "Escreva seu nome." }), ...(EMAIL.test(email.trim()) ? {} : { email: "Confira o e-mail." }), ...(senha.length >= MINIMO ? {} : { senha: "A senha precisa de pelo menos 8 caracteres." }), ...(robo && !resposta ? { geral: "Espere a verificação de segurança terminar." } : {}) }),
     async () => {
-      const conta = await pedir<Conta>("POST", "/conta", { nome, email, chave: await chaveDaSenha(email, senha), robo: resposta });
+      const chave = await chaveDaSenha(email, senha);
+      const conta = await pedir<Conta>("POST", "/conta", { nome, email, chave, robo: resposta }).catch((erro: Error) => {
+        verificacao.refazer();
+        throw erro;
+      });
       await comecarLivro().catch(() => ir("#/"));
       await assumirConta(conta);
     },
@@ -81,7 +100,7 @@ export function Criar() {
         <Campo rotulo="Seu nome" valor={nome} mudar={setNome} limite={100} erro={erros.nome} completar="name" />
         <Campo rotulo="E-mail" tipo="email" valor={email} mudar={setEmail} limite={200} erro={erros.email} completar="email" />
         <Senha rotulo="Senha" valor={senha} mudar={setSenha} dica="Pelo menos 8 caracteres" erro={erros.senha} completar="new-password" />
-        {robo && <Robo chave={robo} mudar={setResposta} />}
+        {robo && <Robo chave={robo} verificacao={verificacao} />}
         <button className="b p g l" disabled={ocupado}>{ocupado ? "Criando…" : "Criar minha conta"}</button>
         <p className="suave" style={{ fontSize: 16 }}>Ao criar a conta, você concorda com a <a className="no-texto" href="#/privacidade">política de privacidade</a>.</p>
       </form>
@@ -91,14 +110,32 @@ export function Criar() {
 
 const Livro = capaDe("mar", "lilas", "Sua história", "");
 
+function useEntrada() {
+  const { robo } = useSessao();
+  const verificacao = useVerificacao();
+  const [exige, setExige] = useState(false);
+  const entrar = async (email: string, senha: string) => {
+    if (exige && robo && !verificacao.resposta) throw new Error("Espere a verificação de segurança terminar.");
+    try {
+      return await pedir<Conta>("POST", "/entrar", { email, chave: await chaveDaSenha(email, senha), robo: verificacao.resposta });
+    } catch (erro) {
+      if (erro instanceof ErroApi && erro.robo) setExige(true);
+      verificacao.refazer();
+      throw erro;
+    }
+  };
+  return { entrar, caixa: exige && robo ? <Robo chave={robo} verificacao={verificacao} /> : null };
+}
+
 export function Entrar() {
   const rota = useRota();
+  const { entrar, caixa } = useEntrada();
   const [email, setEmail] = useState("");
   const [senha, setSenha] = useState("");
   const { erros, ocupado, aoEnviar } = useEnvio(
     () => ({ ...(EMAIL.test(email.trim()) ? {} : { email: "Confira o e-mail." }), ...(senha ? {} : { senha: "Escreva sua senha." }) }),
     async () => {
-      const conta = await pedir<Conta>("POST", "/entrar", { email, chave: await chaveDaSenha(email, senha) });
+      const conta = await entrar(email, senha);
       if (!rota.livro) ir("#/");
       await assumirConta(conta);
     },
@@ -111,6 +148,7 @@ export function Entrar() {
         <Geral texto={erros.geral} />
         <Campo rotulo="E-mail" tipo="email" valor={email} mudar={setEmail} erro={erros.email} completar="email" />
         <Senha rotulo="Senha" valor={senha} mudar={setSenha} erro={erros.senha} completar="current-password" />
+        {caixa}
         <button className="b p g l" disabled={ocupado}>{ocupado ? "Entrando…" : "Entrar"}</button>
         <a className="b q l" href="#/esqueci">Esqueci a senha</a>
       </form>
@@ -127,14 +165,14 @@ export function Esqueci() {
   });
   let corpo: ReactNode = (
     <form noValidate className="form" onSubmit={aoEnviar}>
-      <div><h1>Seus livros estão guardados</h1><p className="sub">Escreva o e-mail da sua conta para criar uma nova senha.</p></div>
+      <div><h1>Seus livros estão guardados</h1><p className="sub">Escreva o e-mail da sua conta. Uma pessoa da equipe vai mandar para ele um link de nova senha.</p></div>
       <Geral texto={erros.geral} />
       <Campo rotulo="E-mail" tipo="email" valor={email} mudar={setEmail} erro={erros.email} completar="email" />
       <button className="b p g l" disabled={ocupado}>Pedir nova senha</button>
       <a className="b q l" href="#/entrar"><Ic n="volta" />Voltar</a>
     </form>
   );
-  if (enviado) corpo = <div className="form" role="status"><div><h1>Pedido recebido</h1><p className="sub">Se existir uma conta com esse e-mail, você vai receber um link para criar a nova senha. Ele vale por 24 horas.</p></div><a className="b p g l" href="#/entrar">Voltar para entrar</a></div>;
+  if (enviado) corpo = <div className="form" role="status"><div><h1>Pedido recebido</h1><p className="sub">Se existir uma conta com esse e-mail, você vai receber nele um link de nova senha. O envio é feito por uma pessoa e pode levar até um dia.</p></div><a className="b p g l" href="#/entrar">Voltar para entrar</a></div>;
   return <Porta cheia={<Astro cheia={enviado ? 0.7 : 0.3} />} livro={Livro}>{corpo}</Porta>;
 }
 
@@ -166,8 +204,9 @@ export function NovaSenha({ token }: { token: string }) {
 
 export function SessaoVenceu({ conta, fechar }: { conta: Conta; fechar: () => void }) {
   const [senha, setSenha] = useState("");
+  const { entrar, caixa } = useEntrada();
   const { erros, ocupado, aoEnviar } = useEnvio(() => (senha ? {} : { senha: "Escreva sua senha." }), async () => {
-    await pedir("POST", "/entrar", { email: conta.email, chave: await chaveDaSenha(conta.email, senha) });
+    await entrar(conta.email, senha);
     fechar();
     await recuperarPendentes();
     await esvaziar();
@@ -179,6 +218,7 @@ export function SessaoVenceu({ conta, fechar }: { conta: Conta; fechar: () => vo
         <Geral texto={erros.geral} />
         <input type="email" value={conta.email} readOnly hidden autoComplete="username" />
         <Senha rotulo={`Senha de ${conta.email}`} valor={senha} mudar={setSenha} erro={erros.senha} completar="current-password" />
+        {caixa}
         <div className="fila"><button className="b p" disabled={ocupado}>{ocupado ? "Entrando…" : "Entrar e salvar"}</button><button type="button" className="b q" onClick={() => (ir("#/entrar"), esquecerConta(), fechar())}>Usar outra conta</button></div>
       </form>
     </Janela>

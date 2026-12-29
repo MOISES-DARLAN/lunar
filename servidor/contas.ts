@@ -1,8 +1,9 @@
 import { Buffer } from "node:buffer";
 import type { Context, Hono } from "hono";
-import type { Conta } from "../compartilhado/tipos.ts";
+import type { Conta, Sessao } from "../compartilhado/tipos.ts";
 import type { Banco, Linha } from "./banco.ts";
-import { Recusa, agora, inserir, novoId, sql, um } from "./banco.ts";
+import { Recusa, agora, inserir, listar, novoId, sql, um } from "./banco.ts";
+import { LIMITE_DA_CONTA, exigirEspacoNoBanco, medirEspaco } from "./espaco.ts";
 
 const ITERACOES = 1_000;
 const DIAS_DE_SESSAO = 90;
@@ -11,7 +12,7 @@ const COOKIE = "lunar_sessao";
 const CHAVE = /^[A-Za-z0-9+/]{43}=$/;
 const EMAIL = /^[^\s@<>"',;]+@[^\s@<>"',;]+\.[^\s@<>"',;]{2,}$/;
 
-export type Online = { limiteDeContas: number; robo: { chave: string; confere: (resposta: string, ip: string) => Promise<boolean> } | null };
+export type Online = { limiteDeContas: number; quemCuida?: string; espacoPorConta?: number; robo: { chave: string; confere: (resposta: string, ip: string) => Promise<boolean> } | null };
 
 const aleatorio = (n: number) => Buffer.from(crypto.getRandomValues(new Uint8Array(n)));
 const sha256 = async (texto: string) => Buffer.from(await crypto.subtle.digest("SHA-256", new TextEncoder().encode(texto))).toString("base64");
@@ -44,14 +45,25 @@ const cookie = (valor: string, segundos: number) => `${COOKIE}=${valor}; Path=/;
 const tokenDe = (c: Context) => c.req.header("cookie")?.match(new RegExp(`(?:^|;\\s*)${COOKIE}=([A-Za-z0-9_-]{40,60})(?:;|$)`))?.[1] ?? null;
 const ipDe = (c: Context) => c.req.header("cf-connecting-ip") ?? "local";
 
-async function limitar(db: Banco, chave: string, limite: number, minutos: number): Promise<void> {
+async function contar(db: Banco, chave: string, minutos: number): Promise<number> {
   const inicio = new Date(Date.now() - minutos * 6e4).toISOString();
   const linha = await um<{ n: number }>(
     db,
     "INSERT INTO tentativas (chave, n, desde) VALUES (?, 1, ?) ON CONFLICT(chave) DO UPDATE SET n = CASE WHEN desde < ? THEN 1 ELSE n + 1 END, desde = CASE WHEN desde < ? THEN excluded.desde ELSE desde END RETURNING n",
     await sha256(chave), agora(), inicio, inicio,
   );
-  if (linha!.n > limite) throw new Recusa(minutos >= 60 ? "Tentativas demais. Tente de novo mais tarde." : `Tentativas demais. Espere ${minutos} minutos.`, 429);
+  return linha!.n;
+}
+
+async function limitar(db: Banco, chave: string, limite: number, minutos: number): Promise<void> {
+  if ((await contar(db, chave, minutos)) > limite) throw new Recusa(minutos >= 60 ? "Tentativas demais. Tente de novo mais tarde." : `Tentativas demais. Espere ${minutos} minutos.`, 429);
+}
+
+const souQuemCuida = (online: Online, conta: { id: unknown } | null) => Boolean(online.quemCuida && conta && conta.id === online.quemCuida);
+
+export async function sessaoOnline(db: Banco, c: Context, online: Online): Promise<Sessao> {
+  const conta = await contaDaSessao(db, c);
+  return { modo: "online", conta, robo: online.robo?.chave ?? null, cuida: souQuemCuida(online, conta) };
 }
 
 export async function contaDaSessao(db: Banco, c: Context): Promise<Conta | null> {
@@ -90,6 +102,9 @@ export function rotasDeConta(app: Hono, db: Banco, online: Online): void {
     };
     return { dados, chave, exigirEmail, exigirNome };
   };
+  const exigirPessoa = async (c: Context, resposta: unknown) => {
+    if (online.robo && !(typeof resposta === "string" && resposta && (await online.robo.confere(resposta, ipDe(c))))) throw new Recusa("Confirme que você não é um robô e tente de novo.", 403, true);
+  };
   const abrirSessao = async (c: Context, usuario: string) => {
     const token = aleatorio(32).toString("base64url");
     await db.gravar([
@@ -111,8 +126,9 @@ export function rotasDeConta(app: Hono, db: Banco, online: Online): void {
   app.post("/api/conta", async (c) => {
     const { dados, chave, exigirEmail, exigirNome } = await corpo(c);
     const [nome, email, senha] = [exigirNome(), exigirEmail(), chave("chave")];
-    await limitar(db, `cria:${ipDe(c)}`, 8, 60);
-    if (online.robo && !(typeof dados.robo === "string" && (await online.robo.confere(dados.robo, ipDe(c))))) throw new Recusa("Não deu para confirmar que você não é um robô. Tente de novo.", 403);
+    await limitar(db, `cria:${ipDe(c)}`, 20, 60);
+    await exigirPessoa(c, dados.robo);
+    exigirEspacoNoBanco(db);
     const total = await um<{ n: number; repetido: number }>(db, "SELECT COUNT(*) AS n, COALESCE(SUM(email = ?), 0) AS repetido FROM usuarios", email);
     if (total!.repetido) throw new Recusa("Já existe uma conta com esse e-mail. Use Entrar.", 409);
     if (total!.n >= online.limiteDeContas) throw new Recusa("As vagas deste período de teste acabaram.", 403);
@@ -127,10 +143,10 @@ export function rotasDeConta(app: Hono, db: Banco, online: Online): void {
   });
 
   app.post("/api/entrar", async (c) => {
-    const { chave, exigirEmail } = await corpo(c);
+    const { dados, chave, exigirEmail } = await corpo(c);
     const [email, senha] = [exigirEmail(), chave("chave")];
     await limitar(db, `entra:${email}:${ipDe(c)}`, 10, 15);
-    await limitar(db, `entra:${email}`, 60, 60);
+    if ((await contar(db, `entra:${email}`, 60)) > 30) await exigirPessoa(c, dados.robo);
     const usuario = await um(db, "SELECT * FROM usuarios WHERE email = ?", email);
     if (!(await confere(senha, usuario))) throw new Recusa("E-mail ou senha não conferem.", 403);
     await abrirSessao(c, String(usuario!.id));
@@ -147,7 +163,7 @@ export function rotasDeConta(app: Hono, db: Banco, online: Online): void {
   app.get("/api/conta", async (c) => {
     const usuario = await logado(c);
     const { n } = (await um<{ n: number }>(db, "SELECT COUNT(*) AS n FROM sessoes WHERE usuario_id = ? AND expira_em > ?", usuario.id, agora()))!;
-    return c.json({ ...publica(usuario), aparelhos: n });
+    return c.json({ ...publica(usuario), aparelhos: n, espaco: await medirEspaco(db, String(usuario.id)), limite: online.espacoPorConta ?? LIMITE_DA_CONTA });
   });
 
   app.patch("/api/conta", async (c) => {
@@ -199,6 +215,26 @@ export function rotasDeConta(app: Hono, db: Banco, online: Online): void {
       sql("DELETE FROM pedidos_de_senha WHERE token_hash IS NULL AND usuario_id IN (SELECT id FROM usuarios WHERE email = ?)", email),
       sql("INSERT INTO pedidos_de_senha (id, usuario_id, criado_em) SELECT ?, id, ? FROM usuarios WHERE email = ?", novoId(), agora(), email),
     ]);
+    return c.json({ ok: true });
+  });
+
+  const cuidar = async (c: Context) => {
+    if (!souQuemCuida(online, await contaDaSessao(db, c))) throw new Recusa("Pedido inválido.", 404);
+  };
+  app.get("/api/pedidos-de-senha", async (c) => {
+    await cuidar(c);
+    return c.json(await listar(db, "SELECT p.id, u.nome, u.email, p.criado_em, p.token_hash IS NOT NULL AS com_link FROM pedidos_de_senha p JOIN usuarios u ON u.id = p.usuario_id WHERE p.expira_em IS NULL OR p.expira_em > ? ORDER BY p.criado_em DESC", agora()));
+  });
+  app.post("/api/pedidos-de-senha/:id/link", async (c) => {
+    await cuidar(c);
+    const { token, token_hash, expira_em } = await criarLinkDeSenha();
+    const [mudou] = await db.gravar([sql("UPDATE pedidos_de_senha SET token_hash = ?, expira_em = ? WHERE id = ?", token_hash, expira_em, c.req.param("id"))]);
+    if (!mudou) throw new Recusa("Este pedido não existe mais.", 404);
+    return c.json({ token });
+  });
+  app.delete("/api/pedidos-de-senha/:id", async (c) => {
+    await cuidar(c);
+    await db.gravar([sql("DELETE FROM pedidos_de_senha WHERE id = ?", c.req.param("id"))]);
     return c.json({ ok: true });
   });
 
