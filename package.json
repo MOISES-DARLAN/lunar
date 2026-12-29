@@ -14,7 +14,8 @@
     "build": "tsc && vite build",
     "teste": "node --test testes/*.teste.ts",
     "nuvem": "wrangler d1 migrations apply lunar --local && wrangler dev --port 5186",
-    "nova-senha": "node ferramentas/nova-senha.ts"
+    "nova-senha": "node ferramentas/nova-senha.ts",
+    "conferir": "node ferramentas/conferir.ts"
   },
   "dependencies": {
     "@fontsource/alegreya": "^6.0.1",
