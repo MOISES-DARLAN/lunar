@@ -22,7 +22,7 @@ Abra [http://localhost:5180](http://localhost:5180).
 
 No Windows, também é possível dar dois cliques em `Lunar.cmd`, que prepara o projeto na primeira vez e abre o navegador.
 
-Para conhecer o produto sem começar do zero, escolha **Explorar um livro de exemplo** no fim da apresentação.
+Para conhecer o produto sem começar do zero, escolha **Ver um exemplo** em Meus livros.
 
 ## Recursos
 
@@ -34,6 +34,7 @@ Para conhecer o produto sem começar do zero, escolha **Explorar um livro de exe
 | **Enredo** | Doze etapas da jornada do herói, com perguntas que usam os nomes da sua história |
 | **Escrita** | Editor com o roteiro, os personagens e os lugares da cena ao lado do texto |
 | **Versões** | Salvamento automático e retorno a versões anteriores de cada capítulo |
+| **Capas** | Cinco ilustrações e cinco cores, ou a sua própria imagem |
 | **PDF** | Capa, sumário, capítulos e contracapa em 14 x 21 cm, do livro inteiro ou de um capítulo |
 
 ### Um guia, não uma regra
@@ -67,9 +68,9 @@ Nada do que você escreveu é substituído sem a sua marcação, e a importaçã
 - Os livros ficam em um banco SQLite na pasta `dados`, no seu computador. Não há conta, telemetria nem envio de textos para servidores externos.
 - O servidor aceita conexões apenas do próprio computador.
 - Se o servidor parar durante a escrita, o texto pendente fica guardado no navegador e é salvo quando ele volta.
-- Uma cópia de segurança é feita a cada dia de uso e mantida por 60 dias. Livros e capítulos com texto que forem apagados podem ser restaurados.
+- Uma cópia de segurança é feita a cada dia de uso e mantida por 60 dias. Livros e capítulos com texto que forem apagados ficam 30 dias em **Apagados**.
 
-As cópias automáticas ficam no mesmo disco. Para se proteger de uma falha do equipamento, use **Capa e PDF > Baixar cópia do livro** e guarde o arquivo em outro lugar.
+As cópias automáticas ficam no mesmo disco. Para se proteger de uma falha do equipamento, use **Baixar cópia**, no menu do livro, e guarde o arquivo em outro lugar.
 
 ## Arquitetura
 

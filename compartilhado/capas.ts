@@ -19,7 +19,7 @@ export const DESENHOS = {
   farol: {
     nome: "Farol",
     tracos: ({ luz, perto, chao }: Tintas) =>
-      `<path d="M150 196L280 150V244Z" fill="${luz}" fill-opacity="0.32"/><path d="M118 214H166L178 372H106Z" fill="${luz}"/><path d="M115 252H169L171 284H112Z" fill="${perto}"/><path d="M109 318H175L178 350H107Z" fill="${perto}"/><path d="M110 214H174V204H110Z" fill="${luz}"/><path d="M122 204V180H162V204Z" fill="${luz}"/><path d="M116 180L142 156L168 180Z" fill="${luz}"/><rect x="132" y="185" width="20" height="16" fill="${perto}"/><path d="M0 372C70 338 200 342 280 376V420H0Z" fill="${chao}"/>`,
+      `<path d="M150 196L280 150V244Z" fill="${luz}" fill-opacity="0.32"/><path d="M118 214H166L178 372H106Z" fill="${luz}"/><path d="M115 252H169L171 284H112Z" fill="${perto}"/><path d="M109 318H175L178 372H106Z" fill="${perto}"/><path d="M110 214H174V204H110Z" fill="${luz}"/><path d="M122 204V180H162V204Z" fill="${luz}"/><path d="M116 180L142 156L168 180Z" fill="${luz}"/><rect x="132" y="185" width="20" height="16" fill="${perto}"/><path d="M0 372C70 338 200 342 280 376V420H0Z" fill="${chao}"/>`,
   },
   serra: {
     nome: "Serra",
