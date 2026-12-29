@@ -60,7 +60,9 @@ function Partes({ parte, item }: { parte: string; item: string | null }) {
     document.title = `${dados.livro.titulo} | Lunar`;
     return () => void (document.title = "Lunar");
   }, [dados.livro.titulo]);
-  useEffect(() => window.scrollTo(0, 0), [parte, item]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [parte, item]);
   if (parte === "comecar") return <Comecar />;
   if (parte === "escrever" && item) return <Escrever key={item} id={item} />;
   const atual = parte === "ia" ? "enredo" : parte;

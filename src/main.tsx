@@ -11,6 +11,7 @@ import "./estilo.css";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
 import { recuperarPendentes } from "./lib/fila.ts";
+import { Amparo } from "./pecas/Amparo.tsx";
 
 const recuperados = await recuperarPendentes();
-createRoot(document.getElementById("raiz")!).render(<App recuperados={recuperados} />);
+createRoot(document.getElementById("raiz")!).render(<Amparo><App recuperados={recuperados} /></Amparo>);

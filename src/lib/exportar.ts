@@ -67,7 +67,7 @@ export async function exportarPDF(livro: Livro, capituloId: string | null): Prom
       sobreAutor: livro.sobre_autor,
       capa: livro.capa_id ? await emBase64(`/api/imagens/${livro.capa_id}`) : null,
       tituloNaCapa: Boolean(livro.titulo_na_capa),
-      capitulos: comTexto,
+      capitulos: comTexto.map((c, i) => ({ ...c, numero: i + 1 })),
     });
   }
   const blob: Blob = await gerador.createPdf(definicao).getBlob();
