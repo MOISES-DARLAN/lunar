@@ -1,80 +1,57 @@
 import { useState } from "react";
 import { useLivro } from "../lib/livro.tsx";
 import { caminho, ir } from "../lib/rota.ts";
-import { Campo } from "../pecas/pecas.tsx";
-import { LuaViva } from "../pecas/LuaViva.tsx";
+import { useSessao } from "../lib/sessao.ts";
+import { Porta } from "../pecas/cena.tsx";
+import { Ic } from "../pecas/icones.tsx";
+import { Lua, LuaViva } from "../pecas/LuaViva.tsx";
+import { Campo, useOcupado } from "../pecas/pecas.tsx";
 
-const CHEIA = [0.1, 0.32, 0.54, 0.78, 1];
-const VAZIO = "Em branco por enquanto";
+const ASTRO = { width: "min(44vw, 72vh)", left: "50%", top: "45%", translate: "-50% -50%" };
+const SEM_TITULO = "Livro sem título";
 
 export function Comecar() {
   const { dados, executar, mudarLivro } = useLivro();
-  const semTitulo = dados.livro.titulo === "Livro sem título";
-  const [nomeDoLivro, setNomeDoLivro] = useState(semTitulo ? "" : dados.livro.titulo);
+  const conta = useSessao().conta;
   const [passo, setPasso] = useState(0);
   const [nome, setNome] = useState("");
   const [respostas, setRespostas] = useState(["", "", "", ""]);
-  const [ocupado, setOcupado] = useState(false);
-  const heroi = nome.trim() || "essa pessoa";
+  const [titulo, setTitulo] = useState(dados.livro.titulo === SEM_TITULO ? "" : dados.livro.titulo);
+  const [autor, setAutor] = useState(dados.livro.autor || conta?.nome || "");
+  const [ocupado, fazer] = useOcupado();
   const perguntas = [
-    ["Como é o mundo da sua história?", "Pode ser um reino inventado ou um lugar igual ao nosso com uma única coisa diferente. Escreva do jeito que vier.", "Uma vila à beira-mar onde a névoa apaga a memória das pessoas…"],
-    ["Quem vai viver essa aventura?", "Conte quem é antes de tudo começar: onde vive, o que faz, com quem mora.", "Cuida do farol com o tio desde criança e nunca saiu da vila…"],
-    [`O que ${heroi} mais quer?`, "Um desejo simples já serve. É ele que faz a história andar.", "Descobrir por que a mãe foi embora…"],
-    ["O que está no caminho?", "Pode ser alguém, um lugar, uma lei, um medo. Quanto mais difícil, melhor a história.", "A luz do farol se apagou, e só dá para acendê-la do outro lado da serra…"],
+    ["Como é o mundo da sua história?", "Pode ser um reino inventado ou uma cidade igual à sua, com uma única coisa diferente.", "Um deserto onde o mar é guardado em potes…"],
+    ["Quem vai viver essa aventura?", "Conte quem é antes de tudo começar: onde vive, o que faz, com quem mora.", "Ajuda a avó a contar os potes toda manhã…"],
+    [`O que ${nome.trim() || "essa pessoa"} mais quer?`, "Um desejo simples já serve. É ele que faz a história andar.", "Ver o mar de verdade, uma vez que seja…"],
+    ["O que está no caminho?", "Pode ser alguém, um lugar, uma lei, um medo. Quanto mais difícil, melhor a história.", "A avó, que jurou nunca abrir pote nenhum…"],
   ];
-  const [titulo, ajuda, exemplo] = perguntas[Math.min(passo, 3)];
-  const mudar = (valor: string) => setRespostas((r) => r.map((x, i) => (i === passo ? valor : x)));
-  const terminar = async () => {
-    setOcupado(true);
-    try {
-      if (nomeDoLivro.trim()) mudarLivro({ titulo: nomeDoLivro.trim() });
-      if (nome.trim() || respostas.some((r) => r.trim())) {
-        await executar("POST", `/livros/${dados.livro.id}/comecar`, { mundo: respostas[0], nome, quem: respostas[1], quer: respostas[2], obstaculo: respostas[3] });
-      }
-      ir(caminho(dados.livro.id, "enredo"));
-    } catch {
-      setOcupado(false);
-    }
-  };
-  if (dados.personagens.length || dados.lugares.length) {
-    return <div className="pagina"><h1>Este livro já começou</h1><a className="principal inicio" href={caminho(dados.livro.id, "enredo")}>Ver o enredo</a></div>;
-  }
+  const terminar = () => fazer(async () => {
+    mudarLivro({ titulo: titulo.trim() || SEM_TITULO, autor: autor.trim() });
+    if (nome.trim() || respostas.some((r) => r.trim())) await executar("POST", `/livros/${dados.livro.id}/comecar`, { mundo: respostas[0], nome, quem: respostas[1], quer: respostas[2], obstaculo: respostas[3] });
+    ir(caminho(dados.livro.id, "enredo"));
+  });
+  const jaComecou = dados.personagens.length > 0 || dados.lugares.length > 0;
+  const capa = { ...dados.livro, titulo: titulo.trim() || "Sua história", autor };
   return (
-    <div className="entrada">
-      <aside>
-        <a href="#/" style={{ color: "#fff", font: "800 34px/1 var(--livro)", textDecoration: "none" }}>Lunar</a>
-        <LuaViva cheia={CHEIA[passo]} inicio={0} />
-        <p style={{ color: "#D5E3E4" }}>A lua enche conforme sua história ganha forma. Nenhuma resposta é definitiva: tudo pode mudar depois.</p>
-      </aside>
-      <main>
-        {passo < 4 ? (
-          <form key={passo} className="pilha" onSubmit={(e) => (e.preventDefault(), setPasso(passo + 1))}>
-            <div className="suave">Pergunta {passo + 1} de 4</div>
-            <h1 className="grande">{titulo}</h1>
-            <p className="texto2" style={{ fontSize: 20 }}>{ajuda}</p>
-            {passo === 1 && <Campo rotulo="Nome" valor={nome} mudar={setNome} exemplo="Pode ser provisório" limite={300} />}
-            <textarea aria-label="Sua resposta" value={respostas[passo]} onChange={(e) => mudar(e.target.value)} placeholder={exemplo} style={{ minHeight: 160, fontSize: 20 }} autoFocus={passo !== 1} />
-            <div className="fila">
-              <button className="principal">Continuar</button>
-              {!respostas[passo].trim() && <button type="button" className="segundo" onClick={() => setPasso(passo + 1)}>Ainda não sei</button>}
-              {passo > 0 && <button type="button" className="simples" onClick={() => setPasso(passo - 1)}>Voltar</button>}
-              {passo === 0 && <a href={caminho(dados.livro.id, "enredo")}>Pular as perguntas</a>}
-            </div>
-          </form>
-        ) : (
-          <div className="pilha">
-            <h1 className="grande">Sua história já tem por onde começar</h1>
-            <p className="texto2">Cada resposta vai para o lugar dela. O que ficou em branco aparece no enredo quando for a hora.</p>
-            <ul className="linhas">
-              {[["Lugares", respostas[0]], ["Personagens", [nome, respostas[1]].map((t) => t.trim()).filter(Boolean).join("\n")], ["O que quer", respostas[2]], ["O obstáculo", respostas[3]]].map(([onde, texto]) => (
-                <li key={onde} style={{ alignItems: "flex-start" }}><b style={{ flex: "0 0 130px" }}>{onde}</b><span className={texto.trim() ? "cresce escrito" : "cresce suave"}>{texto.trim() || VAZIO}</span></li>
-              ))}
-            </ul>
-            <Campo rotulo="Título do livro" valor={nomeDoLivro} mudar={setNomeDoLivro} exemplo="Pode decidir depois" limite={300} />
-            <div className="fila"><button type="button" className="principal" onClick={terminar} disabled={ocupado}>Guardar e ver o enredo</button><button type="button" className="simples" onClick={() => setPasso(3)}>Rever respostas</button></div>
-          </div>
-        )}
-      </main>
-    </div>
+    <Porta cheia={<LuaViva cheia={jaComecou ? 1 : [0.12, 0.36, 0.6, 0.82, 1][passo]} inicio={0} className="astro" style={ASTRO} />} giro={passo === 4 ? "rotateY(-6deg) scale(1.05)" : undefined} livro={capa}>
+      {jaComecou ? (
+        <div className="form"><h1>Este livro já começou</h1><a className="b p g inicio" href={caminho(dados.livro.id, "enredo")}>Ver o enredo<Ic n="seta" /></a></div>
+      ) : passo < 4 ? (
+        <form key={passo} noValidate className="form larga" onSubmit={(e) => (e.preventDefault(), setPasso(passo + 1))}>
+          <div className="fila pontas"><div className="passos4" role="img" aria-label={`Pergunta ${passo + 1} de 4`}>{perguntas.map((_, i) => <Lua key={i} cheia={i < passo ? 1 : i === passo ? 0.5 : 0} />)}</div>{passo > 0 && <button type="button" className="b q" onClick={() => setPasso(passo - 1)}><Ic n="volta" />Voltar</button>}</div>
+          <div><h1>{perguntas[passo][0]}</h1><p className="sub">{perguntas[passo][1]}</p></div>
+          {passo === 1 && <Campo rotulo="Nome" valor={nome} mudar={setNome} exemplo="Pode ser provisório" limite={300} />}
+          <label className="campo"><textarea aria-label="Sua resposta" value={respostas[passo]} onChange={(e) => setRespostas(respostas.map((r, i) => (i === passo ? e.target.value : r)))} placeholder={perguntas[passo][2]} autoFocus={passo !== 1} /></label>
+          <div className="fila"><button className="b p g">Continuar<Ic n="seta" /></button>{!respostas[passo].trim() && <button type="button" className="b q" onClick={() => setPasso(passo + 1)}>Ainda não sei</button>}</div>
+        </form>
+      ) : (
+        <form noValidate className="form larga" onSubmit={(e) => (e.preventDefault(), void terminar())}>
+          <div><h1>Sua história já existe</h1><p className="sub">Só falta o que vai na capa. Dá para mudar tudo depois.</p></div>
+          <Campo rotulo="Título" valor={titulo} mudar={setTitulo} exemplo="Pode decidir depois" limite={300} />
+          <Campo rotulo="Quem escreve" valor={autor} mudar={setAutor} exemplo="Nome que vai na capa" limite={200} />
+          <div className="fila"><button className="b p g" disabled={ocupado}>Ver o enredo<Ic n="seta" /></button><button type="button" className="b q" onClick={() => setPasso(3)}>Rever respostas</button></div>
+        </form>
+      )}
+    </Porta>
   );
 }

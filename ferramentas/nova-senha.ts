@@ -7,7 +7,7 @@ const endereco = process.env.LUNAR_ENDERECO ?? (remoto ? "https://lunar.to-lasca
 const wrangler = fileURLToPath(new URL("../node_modules/wrangler/bin/wrangler.js", import.meta.url));
 
 function executar(comando: string): Record<string, string | null>[] {
-  const saida = execFileSync(process.execPath, [wrangler, "d1", "execute", "lunar", remoto ? "--remote" : "--local", "--json", "--command", comando], { encoding: "utf8", cwd: fileURLToPath(new URL("..", import.meta.url)), stdio: ["ignore", "pipe", "ignore"] });
+  const saida = execFileSync(process.execPath, [wrangler, "d1", "execute", "lunar", remoto ? "--remote" : "--local", "--json", ...(process.env.LUNAR_NUVEM_LOCAL ? ["--persist-to", process.env.LUNAR_NUVEM_LOCAL] : []), "--command", comando], { encoding: "utf8", cwd: fileURLToPath(new URL("..", import.meta.url)), stdio: ["ignore", "pipe", "ignore"] });
   return JSON.parse(saida.slice(saida.indexOf("[")))[0].results;
 }
 

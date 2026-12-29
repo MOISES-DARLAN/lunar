@@ -9,7 +9,7 @@ function ler(): Rota {
   if (location.hash === ultimoHash) return ultima;
   ultimoHash = location.hash;
   const [area, livro, parte, item] = location.hash.replace(/^#\/?/, "").split("/");
-  ultima = area === "livro" && livro ? { livro, parte: parte || "enredo", item: item || null } : { livro: null, parte: area || "", item: null };
+  ultima = area === "livro" && livro ? { livro, parte: parte || "enredo", item: item || null } : { livro: null, parte: area || "", item: livro || null };
   return ultima;
 }
 

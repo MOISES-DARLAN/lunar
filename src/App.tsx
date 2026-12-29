@@ -1,85 +1,113 @@
 import { useCallback, useEffect, useState } from "react";
+import { VENCEU } from "./lib/api.ts";
 import { ProvedorDoLivro, useLivro } from "./lib/livro.tsx";
-import { caminho, ir, useRota } from "./lib/rota.ts";
 import { jaViu, marcarVisto } from "./lib/primeiraVez.ts";
+import { caminho, ir, useRota } from "./lib/rota.ts";
+import { useSessao } from "./lib/sessao.ts";
+import { Arte } from "./pecas/cena.tsx";
+import type { NomeDeIcone } from "./pecas/icones.tsx";
+import { Ic } from "./pecas/icones.tsx";
 import { Passeio } from "./pecas/Passeio.tsx";
-import { Situacao } from "./pecas/pecas.tsx";
-import { Apresentacao } from "./telas/Apresentacao.tsx";
+import { Situacao, palavras } from "./pecas/pecas.tsx";
+import { Criar, Entrar, Esqueci, NovaSenha, SessaoVenceu } from "./telas/Acesso.tsx";
+import { Apagados } from "./telas/Apagados.tsx";
 import { Capitulos } from "./telas/Capitulos.tsx";
 import { Comecar } from "./telas/Comecar.tsx";
+import { TelaDaConta } from "./telas/Conta.tsx";
 import { Copias } from "./telas/Copias.tsx";
 import { Enredo } from "./telas/Enredo.tsx";
 import { Escrever } from "./telas/Escrever.tsx";
 import { IA } from "./telas/IA.tsx";
 import { Ideias } from "./telas/Ideias.tsx";
+import { Inicio } from "./telas/Inicio.tsx";
 import { Livros } from "./telas/Livros.tsx";
 import { Lugares } from "./telas/Lugares.tsx";
 import { Personagens } from "./telas/Personagens.tsx";
+import { Privacidade } from "./telas/Privacidade.tsx";
 import { Publicar } from "./telas/Publicar.tsx";
 
-const PARTES = [
-  ["ideias", "Ideias"],
-  ["personagens", "Personagens"],
-  ["lugares", "Lugares"],
-  ["enredo", "Enredo"],
-  ["capitulos", "Capítulos"],
-  ["pdf", "Capa e PDF"],
-] as const;
+const PARTES: [string, string, NomeDeIcone][] = [["ideias", "Ideias", "ideia"], ["personagens", "Personagens", "pessoas"], ["lugares", "Lugares", "lugar"], ["enredo", "Enredo", "trama"], ["capitulos", "Capítulos", "folhas"], ["pdf", "Capa e PDF", "livro"]];
 
 export function App({ recuperados }: { recuperados: number }) {
   const rota = useRota();
-  const [erro, setErro] = useState("");
+  const { modo, conta } = useSessao();
+  const [venceu, setVenceu] = useState(false);
   const [mostra, setMostra] = useState(recuperados > 0);
-  const aoFalhar = useCallback((motivo: string) => setErro(motivo), []);
 
-  useEffect(() => setErro(""), [rota.livro]);
+  useEffect(() => {
+    const aviso = () => setVenceu(true);
+    window.addEventListener(VENCEU, aviso);
+    return () => window.removeEventListener(VENCEU, aviso);
+  }, []);
   useEffect(() => {
     if (!mostra) return;
-    const relogio = setTimeout(() => setMostra(false), 9000);
+    const relogio = setTimeout(() => setMostra(false), 8000);
     return () => clearTimeout(relogio);
   }, [mostra]);
+  useEffect(() => {
+    window.scrollTo(0, 0);
+  }, [rota.livro, rota.parte, rota.item]);
 
-  const faixa = mostra && <div role="status" className="aviso">Recuperei o que não tinha dado tempo de salvar da última vez.</div>;
-  if (!rota.livro) return <>{rota.parte === "copias" ? <Copias /> : rota.parte === "apresentacao" ? <Apresentacao /> : <Livros />}{faixa}</>;
-  if (erro) {
-    return (
-      <div className="pagina">
-        <p className="erro" role="alert">{erro}</p>
-        <div className="fila"><button type="button" className="principal" onClick={() => location.reload()}>Tentar de novo</button><a href="#/" className="segundo" onClick={() => setErro("")}>Meus livros</a></div>
-      </div>
-    );
-  }
   return (
-    <ProvedorDoLivro key={rota.livro} id={rota.livro} aoFalhar={aoFalhar}>
-      <Partes parte={rota.parte} item={rota.item} />
-      {faixa}
-    </ProvedorDoLivro>
+    <>
+      <Tela key={conta?.id ?? "fora"} />
+      {venceu && modo === "online" && conta && <SessaoVenceu conta={conta} fechar={() => setVenceu(false)} />}
+      {mostra && <div role="status" className="aviso">Recuperei o que não tinha dado tempo de salvar da última vez.</div>}
+    </>
   );
 }
 
-function Partes({ parte, item }: { parte: string; item: string | null }) {
+function Tela() {
+  const rota = useRota();
+  const { modo, conta } = useSessao();
+  if (rota.parte === "privacidade") return <Privacidade />;
+  if (modo === "online" && !conta) {
+    if (rota.parte === "entrar" || rota.livro || ["apagados", "conta"].includes(rota.parte)) return <Entrar />;
+    if (rota.parte === "criar") return <Criar />;
+    if (rota.parte === "esqueci") return <Esqueci />;
+    if (rota.parte === "nova-senha") return <NovaSenha token={rota.item ?? ""} />;
+    return <Inicio />;
+  }
+  if (rota.livro) return <Livro key={rota.livro} id={rota.livro} />;
+  if (rota.parte === "nova-senha" && modo === "online") return <NovaSenha token={rota.item ?? ""} />;
+  if (rota.parte === "inicio") return <Inicio />;
+  if (rota.parte === "apagados") return <Apagados />;
+  if (rota.parte === "conta" && modo === "online") return <TelaDaConta />;
+  if (rota.parte === "copias" && modo === "local") return <Copias />;
+  return <Livros />;
+}
+
+function Livro({ id }: { id: string }) {
+  const [erro, setErro] = useState("");
+  const aoFalhar = useCallback((motivo: string) => setErro(motivo), []);
+  if (erro) return <main className="pagina"><p className="alerta" role="alert">{erro}</p><div className="fila"><button type="button" className="b p" onClick={() => setErro("")}>Tentar de novo</button><a href="#/" className="b c">Meus livros</a></div></main>;
+  return <ProvedorDoLivro id={id} aoFalhar={aoFalhar}><Partes /></ProvedorDoLivro>;
+}
+
+function Partes() {
+  const { parte, item } = useRota();
   const { dados } = useLivro();
   const [passeio, setPasseio] = useState(() => !jaViu("passeio"));
   useEffect(() => {
     document.title = `${dados.livro.titulo} | Lunar`;
     return () => void (document.title = "Lunar");
   }, [dados.livro.titulo]);
-  useEffect(() => {
-    window.scrollTo(0, 0);
-  }, [parte, item]);
   if (parte === "comecar") return <Comecar />;
   if (parte === "escrever" && item) return <Escrever key={item} id={item} />;
+  if (parte === "pdf") return <Publicar />;
   const atual = parte === "ia" ? "enredo" : parte;
   return (
-    <div className="livro">
-      <div className="menu">
-        <header><div className="marca">Lunar</div><div className="titulo">{dados.livro.titulo}</div></header>
+    <div className="obra">
+      <aside className="lado">
+        <a className="aba" href="#/"><Ic n="volta" />Meus livros</a>
+        <div className="livro"><Arte semTexto livro={dados.livro} /><div><b>{dados.livro.titulo}</b><small>{palavras(dados.capitulos.reduce((n, c) => n + c.palavras, 0))}</small></div></div>
         <nav aria-label="Partes do livro">
-          {PARTES.map(([id, nome]) => <a key={id} href={caminho(dados.livro.id, id)} data-guia={id === "pdf" ? "pdf" : ["ideias", "personagens", "lugares"].includes(id) ? "fichas" : undefined} aria-current={id === atual ? "page" : undefined}>{nome}</a>)}
+          {PARTES.map(([p, nome, icone]) => <a key={p} className="aba" href={caminho(dados.livro.id, p)} data-guia={p === "pdf" ? "pdf" : ["ideias", "personagens", "lugares"].includes(p) ? "fichas" : undefined} aria-current={p === atual ? "page" : undefined}><Ic n={icone} />{nome}</a>)}
+          <button type="button" className="aba" onClick={() => (ir(caminho(dados.livro.id, "enredo")), setPasseio(true))}><Ic n="ajuda" />Como usar</button>
         </nav>
-        <footer><div data-guia="situacao"><Situacao /></div><button type="button" onClick={() => (ir(caminho(dados.livro.id, "enredo")), setPasseio(true))}>Como usar</button><a href="#/">Meus livros</a></footer>
-      </div>
-      {parte === "ideias" ? <Ideias /> : parte === "personagens" ? <Personagens id={item} /> : parte === "lugares" ? <Lugares id={item} /> : parte === "capitulos" ? <Capitulos /> : parte === "pdf" ? <Publicar /> : parte === "ia" ? <IA /> : <Enredo id={item} />}
+        <footer data-guia="situacao"><Situacao /></footer>
+      </aside>
+      {parte === "ideias" ? <Ideias /> : parte === "personagens" ? <Personagens id={item} /> : parte === "lugares" ? <Lugares id={item} /> : parte === "capitulos" ? <Capitulos /> : parte === "ia" ? <IA /> : <Enredo id={item} />}
       {passeio && parte === "enredo" && dados.etapas.length > 0 && <Passeio fechar={() => (marcarVisto("passeio"), setPasseio(false))} />}
     </div>
   );

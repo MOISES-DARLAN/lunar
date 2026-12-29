@@ -1,4 +1,5 @@
 import type { Content, TDocumentDefinitions } from "pdfmake/interfaces";
+import { CORES, ehCor, ilustracao } from "./capas.ts";
 import type { No } from "./texto.ts";
 import { textoPuro } from "./texto.ts";
 
@@ -6,9 +7,7 @@ const CM = 72 / 2.54;
 export const LARGURA = 14 * CM;
 export const ALTURA = 21 * CM;
 const MARGEM: [number, number, number, number] = [54, 56, 54, 60];
-const PETROLEO = "#123F47";
 const NOITE = "#0C2F36";
-const LUA = "#F7D154";
 const TINTA = "#14282B";
 
 export type CapituloPDF = { numero: number; titulo: string; documento: No };
@@ -20,6 +19,8 @@ export type LivroPDF = {
   sobreAutor: string;
   capa: string | null;
   tituloNaCapa: boolean;
+  desenho: string;
+  cor: string;
   capitulos: CapituloPDF[];
 };
 
@@ -77,22 +78,23 @@ function tamanhoDoTitulo(titulo: string): number {
   return Math.min(porTamanho, Math.floor(520 / maior));
 }
 
-export const DESENHO_DA_CAPA = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 420"><rect width="280" height="420" fill="${PETROLEO}"/><circle cx="140" cy="262" r="88" fill="${LUA}"/><path d="M0 344C60 318 110 334 160 346C210 358 248 338 280 344V420H0Z" fill="${NOITE}"/><path d="M0 380C70 362 130 388 190 378C232 371 260 378 280 374V420H0Z" fill="#0A2329"/></svg>`;
-
 function fundo(cor: string): Content {
   return { canvas: [{ type: "rect", x: 0, y: 0, w: LARGURA, h: ALTURA, color: cor }], absolutePosition: { x: 0, y: 0 } };
 }
 
+const tintasDe = (cor: string) => CORES[ehCor(cor) ? cor : "petroleo"];
+
 function capa(livro: LivroPDF): Content[] {
+  const letra = livro.capa ? "#FFFFFF" : tintasDe(livro.cor).texto;
   const partes: Content[] = livro.capa
     ? [{ image: livro.capa, cover: { width: LARGURA, height: ALTURA }, absolutePosition: { x: 0, y: 0 } } as Content]
-    : [{ svg: DESENHO_DA_CAPA, width: LARGURA, height: ALTURA, absolutePosition: { x: 0, y: 0 } } as Content];
+    : [{ svg: ilustracao(livro.desenho, livro.cor), width: LARGURA, height: ALTURA, absolutePosition: { x: 0, y: 0 } } as Content];
   if (livro.capa && !livro.tituloNaCapa) return [...partes, { text: " " }];
   if (livro.capa) partes.push({ canvas: [{ type: "rect", x: 0, y: 0, w: LARGURA, h: 190, color: NOITE, fillOpacity: 0.78 }], absolutePosition: { x: 0, y: 0 } });
   partes.push({
     stack: [
-      { text: livro.titulo, fontSize: tamanhoDoTitulo(livro.titulo), font: "AlegreyaForte", lineHeight: 0.8, color: "#FFFFFF" },
-      { text: livro.autor || " ", fontSize: 15, color: "#FFFFFF", margin: [0, 10, 0, 0] },
+      { text: livro.titulo, fontSize: tamanhoDoTitulo(livro.titulo), font: "AlegreyaForte", lineHeight: 0.8, color: letra },
+      { text: livro.autor || " ", fontSize: 15, color: letra, margin: [0, 10, 0, 0] },
     ],
     margin: [-18, -14, -18, 0],
   });
@@ -133,9 +135,9 @@ export function definirLivro(livro: LivroPDF): TDocumentDefinitions {
   const sinopse = livro.sinopse.trim();
   conteudo.push(
     { text: " ", pageBreak: "before", fontSize: 1 },
-    fundo(PETROLEO),
-    { text: sinopse || " ", color: "#FFFFFF", fontSize: sinopse.length > 700 ? 11 : 13.5, lineHeight: 1.35, margin: [0, 24, 0, 0] },
-    { text: livro.autor || " ", color: "#D5E3E4", fontSize: 11, absolutePosition: { x: MARGEM[0], y: ALTURA - 92 } },
+    fundo(tintasDe(livro.cor).fundo),
+    { text: sinopse || " ", color: tintasDe(livro.cor).texto, fontSize: sinopse.length > 700 ? 11 : 13.5, lineHeight: 1.35, margin: [0, 24, 0, 0] },
+    { text: livro.autor || " ", color: tintasDe(livro.cor).texto, fontSize: 11, absolutePosition: { x: MARGEM[0], y: ALTURA - 92 } },
   );
   return {
     ...base(livro.titulo, livro.autor),

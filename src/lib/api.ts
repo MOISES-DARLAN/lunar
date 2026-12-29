@@ -6,22 +6,26 @@ export class ErroApi extends Error {
   }
 }
 
-export const DESLIGADA = "A Lunar está desligada. Abra o atalho Lunar de novo; o que você escreveu está guardado neste navegador.";
+export const VENCEU = "lunar:sessao-venceu";
+let naNuvem = !["localhost", "127.0.0.1"].includes(location.hostname);
+export const definirModo = (online: boolean) => void (naNuvem = online);
+const semConexao = () => (naNuvem ? "Sem conexão. O que você escreveu está guardado neste navegador e será salvo quando a internet voltar." : "A Lunar está desligada. Abra o atalho Lunar de novo; o que você escreveu está guardado neste navegador.");
 
 export async function pedir<T>(metodo: string, caminho: string, corpo?: unknown): Promise<T> {
   let resposta: Response;
+  const binario = corpo instanceof Blob;
   try {
-    const binario = corpo instanceof Blob;
     resposta = await fetch(`/api${caminho}`, {
       method: metodo,
       headers: corpo === undefined ? undefined : { "content-type": binario ? "image/jpeg" : "application/json" },
       body: corpo === undefined ? undefined : binario ? corpo : JSON.stringify(corpo),
     });
   } catch {
-    throw new ErroApi(DESLIGADA, 0);
+    throw new ErroApi(semConexao(), 0);
   }
   const dados = await resposta.json().catch(() => null);
-  if (dados === null) throw new ErroApi(DESLIGADA, 0);
+  if (dados === null) throw new ErroApi(resposta.status >= 500 ? "A Lunar não respondeu agora. Vou tentar de novo." : semConexao(), resposta.status >= 500 ? 503 : 0);
+  if (resposta.status === 401) window.dispatchEvent(new Event(VENCEU));
   if (!resposta.ok) throw new ErroApi((dados as { erro?: string }).erro ?? "Não deu para concluir. Tente de novo.", resposta.status);
   return dados as T;
 }

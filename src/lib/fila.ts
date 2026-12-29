@@ -4,10 +4,10 @@ import { ErroApi, pedir } from "./api.ts";
 export type Pendente = { metodo: "PATCH" | "PUT"; caminho: string; corpo: Record<string, unknown>; vez: number };
 export type Situacao = { estado: "salvo" | "salvando" | "falhou"; quando: Date | null; motivo: string };
 
-const PREFIXO = "lunar:pendente:";
-const ESPERA = 700;
+let prefixo = "lunar:pendente:";
+let espera = 700;
 const NOVA_TENTATIVA = 3000;
-const ESPERA_MAXIMA = 4000;
+let esperaMaxima = 4000;
 
 const pendentes = new Map<string, Pendente>();
 const respostas = new Map<string, (resposta: unknown) => void>();
@@ -25,16 +25,16 @@ function mudar(nova: Situacao) {
 
 function guardar(caminho: string, pendente: Pendente | null) {
   try {
-    if (pendente) localStorage.setItem(PREFIXO + caminho, JSON.stringify(pendente));
-    else localStorage.removeItem(PREFIXO + caminho);
+    if (pendente) localStorage.setItem(prefixo + caminho, JSON.stringify(pendente));
+    else localStorage.removeItem(prefixo + caminho);
   } catch {
     return;
   }
 }
 
-function agendar(espera: number) {
+function agendar(prazo: number) {
   clearTimeout(relogio);
-  relogio = setTimeout(() => void esvaziar(), espera);
+  relogio = setTimeout(() => void esvaziar(), prazo);
 }
 
 export function salvar(metodo: Pendente["metodo"], caminho: string, corpo: Record<string, unknown>, aoSalvar?: (resposta: never) => void) {
@@ -44,13 +44,14 @@ export function salvar(metodo: Pendente["metodo"], caminho: string, corpo: Recor
   if (aoSalvar) respostas.set(caminho, aoSalvar as (resposta: unknown) => void);
   if (pendentes.size === 1 && !desde) desde = Date.now();
   if (situacao.estado !== "falhou") mudar({ ...situacao, estado: "salvando" });
-  if (desde && Date.now() - desde > ESPERA_MAXIMA) return agendar(0);
-  agendar(situacao.estado === "falhou" ? NOVA_TENTATIVA : ESPERA);
+  if (desde && Date.now() - desde > esperaMaxima) return agendar(0);
+  agendar(situacao.estado === "falhou" ? NOVA_TENTATIVA : espera);
 }
 
 async function enviarTudo() {
   let recusa = "";
   let falhou = "";
+  let parado = false;
   desde = Date.now();
   for (const [caminho, pendente] of [...pendentes]) {
     try {
@@ -60,7 +61,10 @@ async function enviarTudo() {
       const definitivo = erro instanceof ErroApi && (erro.status === 400 || erro.status === 404);
       if (!definitivo) {
         falhou = (erro as Error).message;
-        if (erro instanceof ErroApi && erro.status === 0) break;
+        if (erro instanceof ErroApi && (erro.status === 0 || erro.status === 401)) {
+          parado = erro.status === 401;
+          break;
+        }
         continue;
       }
       recusa = erro.message;
@@ -73,12 +77,12 @@ async function enviarTudo() {
   if (!pendentes.size) desde = 0;
   if (falhou) {
     mudar({ ...situacao, estado: "falhou", motivo: falhou });
-    agendar(NOVA_TENTATIVA);
+    if (!parado) agendar(NOVA_TENTATIVA);
     return;
   }
   if (recusa) mudar({ ...situacao, estado: "falhou", motivo: recusa });
   else mudar({ estado: pendentes.size ? "salvando" : "salvo", quando: new Date(), motivo: "" });
-  if (pendentes.size) agendar(ESPERA);
+  if (pendentes.size) agendar(espera);
 }
 
 export async function esvaziar(): Promise<void> {
@@ -88,6 +92,21 @@ export async function esvaziar(): Promise<void> {
   enviando = enviarTudo().finally(() => (enviando = null));
   await enviando;
 }
+
+export function usarConta(conta: string, online: boolean) {
+  const novo = online ? `lunar:conta:${conta}:pendente:` : "lunar:pendente:";
+  if (novo === prefixo) return;
+  clearTimeout(relogio);
+  pendentes.clear();
+  respostas.clear();
+  prefixo = novo;
+  espera = online ? 2500 : 700;
+  esperaMaxima = online ? 9000 : 4000;
+  desde = 0;
+  mudar({ estado: "salvo", quando: null, motivo: "" });
+}
+
+export const haPendentes = () => pendentes.size > 0;
 
 export const pendenteDe = (caminho: string) => pendentes.get(caminho);
 
@@ -100,7 +119,7 @@ export function atualizarBase(caminho: string, base: number) {
 
 export async function recuperarPendentes(): Promise<number> {
   try {
-    for (const chave of Object.keys(localStorage).filter((k) => k.startsWith(PREFIXO))) {
+    for (const chave of Object.keys(localStorage).filter((k) => k.startsWith(prefixo))) {
       const pendente = JSON.parse(localStorage.getItem(chave) ?? "null") as Pendente | null;
       if (pendente && !pendentes.has(pendente.caminho)) pendentes.set(pendente.caminho, { ...pendente, vez: ++contador });
     }

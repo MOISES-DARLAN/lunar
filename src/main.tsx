@@ -7,11 +7,18 @@ import "@fontsource/alegreya-sans/latin-400.css";
 import "@fontsource/alegreya-sans/latin-500.css";
 import "@fontsource/alegreya-sans/latin-700.css";
 import "@fontsource/alegreya-sans/latin-800.css";
-import "./estilo.css";
+import "./sistema.css";
 import { createRoot } from "react-dom/client";
 import { App } from "./App.tsx";
-import { recuperarPendentes } from "./lib/fila.ts";
+import { abrirSessao } from "./lib/sessao.ts";
 import { Amparo } from "./pecas/Amparo.tsx";
 
-const recuperados = await recuperarPendentes();
-createRoot(document.getElementById("raiz")!).render(<Amparo><App recuperados={recuperados} /></Amparo>);
+const raiz = createRoot(document.getElementById("raiz")!);
+async function ligar() {
+  try {
+    raiz.render(<Amparo><App recuperados={await abrirSessao()} /></Amparo>);
+  } catch (erro) {
+    raiz.render(<main className="pagina"><h1>A Lunar não abriu</h1><p>{(erro as Error).message}</p><button type="button" className="b p inicio" onClick={() => void ligar()}>Tentar de novo</button></main>);
+  }
+}
+void ligar();

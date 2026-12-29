@@ -73,9 +73,9 @@ export function Passeio({ fechar }: { fechar: () => void }) {
           <div aria-live="polite"><h2 id="passeio-titulo">{titulo}</h2><p>{texto}</p></div>
         </div>
         <div className="fila">
-          <button type="button" className="principal" autoFocus onClick={() => (ultimo ? fechar() : setPasso(passo + 1))}>{ultimo ? "Começar a criar" : "Próximo"}</button>
-          {passo > 0 && <button type="button" className="simples" onClick={() => setPasso(passo - 1)}>Voltar</button>}
-          {!ultimo && <button type="button" className="simples" style={{ marginLeft: "auto" }} onClick={fechar}>Pular passeio</button>}
+          <button type="button" className="b p" autoFocus onClick={() => (ultimo ? fechar() : setPasso(passo + 1))}>{ultimo ? "Começar a criar" : "Próximo"}</button>
+          {passo > 0 && <button type="button" className="b q" onClick={() => setPasso(passo - 1)}>Voltar</button>}
+          {!ultimo && <button type="button" className="b q" style={{ marginLeft: "auto" }} onClick={fechar}>Pular passeio</button>}
         </div>
       </div>
     </dialog>

@@ -1,82 +1,56 @@
 import { useState } from "react";
-import { nomeDoArquivo } from "../../compartilhado/nomes.ts";
-import { DESENHO_DA_CAPA } from "../../compartilhado/pdf.ts";
-import { pedir } from "../lib/api.ts";
+import type { Livro } from "../../compartilhado/tipos.ts";
+import { baixarCopia } from "../lib/copia.ts";
+import type { PDFPronto } from "../lib/exportar.ts";
 import { baixar, exportarPDF } from "../lib/exportar.ts";
-import { esvaziar } from "../lib/fila.ts";
-import { enviarImagem } from "../lib/imagem.ts";
 import { useLivro } from "../lib/livro.tsx";
-import { Area, Campo, nomeDoCapitulo } from "../pecas/pecas.tsx";
+import { caminho } from "../lib/rota.ts";
+import { Brilho, EscolhaDeCapa, Estrelas, Mar, Tomo } from "../pecas/cena.tsx";
+import { Ic } from "../pecas/icones.tsx";
+import { LuaViva } from "../pecas/LuaViva.tsx";
+import { Area, Campo, EscolherImagem, Janela, Mais, nomeDoCapitulo, quantas, useOcupado } from "../pecas/pecas.tsx";
+
+type Texto = { campo: "sinopse" | "dedicatoria" | "sobre_autor"; titulo: string; exemplo: string; limite: number };
+const TEXTOS: Texto[] = [
+  { campo: "sinopse", titulo: "Contracapa", exemplo: "O que faria alguém querer ler?", limite: 1200 },
+  { campo: "dedicatoria", titulo: "Dedicatória", exemplo: "Para quem é este livro?", limite: 1000 },
+  { campo: "sobre_autor", titulo: "Sobre o autor", exemplo: "Conte quem você é para quem chegou ao fim.", limite: 3000 },
+];
 
 export function Publicar() {
   const { dados, mudarLivro, avisar } = useLivro();
   const { livro } = dados;
   const comTexto = dados.capitulos.filter((c) => c.palavras > 0);
   const semTexto = dados.capitulos.length - comTexto.length;
-  const [inteiro, setInteiro] = useState(true);
-  const [capitulo, setCapitulo] = useState(comTexto[0]?.id ?? "");
-  const [ocupado, setOcupado] = useState("");
-  const [erro, setErro] = useState("");
-  const mostrarTitulo = !livro.capa_id || Boolean(livro.titulo_na_capa);
+  const [texto, setTexto] = useState<Texto | null>(null);
+  const [avulso, setAvulso] = useState<string | null>(null);
+  const [pronto, setPronto] = useState<PDFPronto | null>(null);
+  const [ocupado, fazer] = useOcupado();
+  const tentar = (acao: () => Promise<void>) => void fazer(() => acao().catch((erro: Error) => avisar(erro.message)));
+  const mudar = (campos: Partial<Livro>) => mudarLivro(campos);
 
-  const fazer = async (nome: string, acao: () => Promise<void>) => {
-    setOcupado(nome);
-    setErro("");
-    try {
-      await acao();
-    } catch (motivo) {
-      setErro((motivo as Error).message);
-    } finally {
-      setOcupado("");
-    }
-  };
-
-  return (
-    <main>
-      <section className="mostra" aria-label="Contracapa e capa">
-        <div className="costas"><p style={{ font: "400 16px/1.4 var(--livro)", overflow: "hidden", whiteSpace: "pre-line", overflowWrap: "anywhere" }}>{livro.sinopse}</p><div style={{ fontSize: 16, color: "#D5E3E4" }}>{livro.autor}</div></div>
-        <div className="lombada" aria-hidden="true" />
-        <div className="frente">
-          {livro.capa_id ? <img src={`/api/imagens/${livro.capa_id}`} alt="Imagem da capa" /> : <img src={`data:image/svg+xml,${encodeURIComponent(DESENHO_DA_CAPA)}`} alt="" />}
-          {mostrarTitulo && <div className={livro.capa_id ? "sobre" : undefined}><div className="nome">{livro.titulo}</div><div style={{ marginTop: 8 }}>{livro.autor}</div></div>}
-        </div>
-      </section>
-      <div className="pagina">
-        <h1>Capa e PDF</h1>
-        <div className="colunas">
-          <div className="pilha">
-            <div className="duas"><div onBlur={() => !livro.titulo.trim() && mudarLivro({ titulo: "Livro sem título" })}><Campo rotulo="Título" valor={livro.titulo} mudar={(titulo) => mudarLivro({ titulo })} limite={300} /></div><Campo rotulo="Autor" valor={livro.autor} mudar={(autor) => mudarLivro({ autor })} exemplo="Nome que vai na capa" limite={200} /></div>
-            <Area rotulo="Texto da contracapa" valor={livro.sinopse} mudar={(sinopse) => mudarLivro({ sinopse })} exemplo="O que faria alguém querer ler?" limite={1200} />
-            <div className="pilha junto">
-              <div className="fila">
-                <label className="segundo" style={{ position: "relative", cursor: "pointer" }}>{ocupado === "imagem" ? "Guardando…" : livro.capa_id ? "Trocar imagem da capa" : "Escolher imagem da capa"}
-                  <input type="file" accept="image/*" disabled={Boolean(ocupado)} style={{ position: "absolute", inset: 0, width: "100%", opacity: 0, cursor: "pointer" }} onChange={(e) => { const arquivo = e.target.files?.[0]; e.target.value = ""; if (arquivo) void fazer("imagem", async () => mudarLivro({ capa_id: await enviarImagem(livro.id, arquivo) })); }} />
-                </label>
-                {livro.capa_id && <button type="button" className="simples" onClick={() => mudarLivro({ capa_id: null })}>Tirar imagem</button>}
-              </div>
-              {livro.capa_id && <label className="opcao"><input type="checkbox" checked={Boolean(livro.titulo_na_capa)} onChange={(e) => mudarLivro({ titulo_na_capa: e.target.checked ? 1 : 0 })} />Mostrar título e autor sobre a imagem</label>}
-            </div>
-            <Area rotulo="Dedicatória" valor={livro.dedicatoria} mudar={(dedicatoria) => mudarLivro({ dedicatoria })} limite={1000} />
-            <Area rotulo="Sobre o autor" valor={livro.sobre_autor} mudar={(sobre_autor) => mudarLivro({ sobre_autor })} limite={3000} />
-          </div>
-          <div className="pilha" style={{ gap: 14 }}>
-            <h2>Exportar</h2>
-            <fieldset style={{ margin: 0, padding: 0, border: 0 }}><legend className="suave" style={{ padding: 0 }}>O que vai no PDF</legend>
-              <label className="opcao"><input type="radio" name="alcance" checked={inteiro} onChange={() => setInteiro(true)} />Livro inteiro</label>
-              <label className="opcao"><input type="radio" name="alcance" checked={!inteiro} onChange={() => setInteiro(false)} />Só um capítulo</label>
-            </fieldset>
-            {!inteiro && comTexto.length > 0 && <select aria-label="Capítulo" value={capitulo} onChange={(e) => setCapitulo(e.target.value)}>{comTexto.map((c) => <option key={c.id} value={c.id}>{nomeDoCapitulo(c, dados.capitulos)}</option>)}</select>}
-            <p className="texto2">{!comTexto.length ? "Escreva pelo menos um capítulo para exportar." : inteiro ? `Capa, sumário, capítulos com texto e contracapa, em 14 x 21 cm.${semTexto ? ` ${semTexto === 1 ? "1 capítulo sem texto fica" : `${semTexto} capítulos sem texto ficam`} de fora.` : ""}` : "Título e texto do capítulo, em 14 x 21 cm, sem capa."}</p>
-            {erro && <p className="erro" role="alert">{erro}</p>}
-            <button type="button" className="principal inicio" disabled={!comTexto.length || Boolean(ocupado)} onClick={() => void fazer("pdf", async () => { await exportarPDF(livro, inteiro ? null : capitulo); avisar("PDF pronto. Ele está na pasta de downloads do navegador."); })}>{ocupado === "pdf" ? "Montando o PDF…" : "Exportar PDF"}</button>
-            <div className="pilha junto" style={{ marginTop: 16, paddingTop: 20, borderTop: "1px solid var(--linha)" }}>
-              <h2>Cópia de segurança</h2>
-              <p className="texto2">O livro inteiro em um arquivo, com fichas e imagens. Guarde fora deste computador.</p>
-              <button type="button" className="segundo inicio" disabled={Boolean(ocupado)} onClick={() => void fazer("copia", async () => { await esvaziar(); baixar(new Blob([JSON.stringify(await pedir("GET", `/livros/${livro.id}/copia`))], { type: "application/json" }), `${nomeDoArquivo(livro.titulo)} ${new Date().toLocaleDateString("sv-SE")}.lunar.json`); })}>{ocupado === "copia" ? "Preparando…" : "Baixar cópia do livro"}</button>
-            </div>
-          </div>
-        </div>
-      </div>
+  if (pronto) return (
+    <main className="ceu escuro festa chega">
+      <Estrelas /><Mar altura="38%" />
+      <div><div className="vitrine" aria-hidden="true"><LuaViva cheia={1} inicio={0} className="astro" /><Tomo livro={livro} /></div>
+        <h1>Seu livro existe</h1><p>{livro.titulo}{livro.autor.trim() ? `, por ${livro.autor}` : ""}. {quantas(pronto.paginas, "página", "páginas")}, 14 x 21 cm.</p>
+        <div className="fila"><button type="button" className="b p g" onClick={() => (baixar(pronto.arquivo, pronto.nome), avisar("O PDF está na pasta de downloads."))}><Ic n="baixar" />Baixar PDF</button><button type="button" className="b c g" onClick={() => setPronto(null)}>Voltar para a capa</button></div></div>
     </main>
+  );
+  return (
+    <div className="oficina">
+      <div className="ceu escuro chega"><Estrelas /><LuaViva cheia={1} inicio={0.4} className="astro" style={{ width: "min(44vw, 74vh)", left: "50%", top: "45%", translate: "-50% -50%" }} /><Mar /><Brilho largura={220} /><a className="b q" style={{ position: "absolute", left: 26, top: 24, zIndex: 3 }} href={caminho(livro.id, "capitulos")}><Ic n="volta" />Voltar ao livro</a><div className="palco" aria-hidden="true"><Tomo livro={livro} /></div></div>
+      <main className="ajustes">
+        <div className="fila pontas"><h1>Vista a sua história</h1><Mais rotulo="Mais opções" classe="b c i" opcoes={[comTexto.length > 0 && { icone: "folhas", nome: "PDF de um capítulo", fazer: () => setAvulso(comTexto[0].id) }, { icone: "baixar", nome: "Baixar cópia do livro", fazer: () => tentar(async () => { await baixarCopia(livro.id); avisar("Cópia na pasta de downloads. Guarde em outro lugar também."); }) }]} /></div>
+        <div className="duo"><div onBlur={() => !livro.titulo.trim() && mudar({ titulo: "Livro sem título" })}><Campo rotulo="Título" valor={livro.titulo} mudar={(titulo) => mudar({ titulo })} limite={300} /></div><Campo rotulo="Autor" valor={livro.autor} mudar={(autor) => mudar({ autor })} exemplo="Nome que vai na capa" limite={200} /></div>
+        {!livro.capa_id && <EscolhaDeCapa desenho={livro.capa_desenho} cor={livro.capa_cor} mudar={mudar} />}
+        <div className="fila"><EscolherImagem livroId={livro.id} descricao="capa" avisar={avisar} mudar={(capa_id) => mudar({ capa_id })}>{(carregando) => <span className="b c"><Ic n="imagem" />{carregando ? "Guardando…" : livro.capa_id ? "Trocar imagem" : "Usar minha imagem"}</span>}</EscolherImagem>{livro.capa_id && <button type="button" className="b q" onClick={() => mudar({ capa_id: null })}>Voltar para os desenhos</button>}</div>
+        {livro.capa_id && <label className="opcao"><input type="checkbox" checked={Boolean(livro.titulo_na_capa)} onChange={(e) => mudar({ titulo_na_capa: e.target.checked ? 1 : 0 })} />Mostrar título e autor sobre a imagem</label>}
+        <div className="fila">{TEXTOS.map((t) => <button key={t.campo} type="button" className="b c" onClick={() => setTexto(t)}><Ic n={livro[t.campo].trim() ? "certo" : "lapis"} />{t.titulo}</button>)}</div>
+        <div className="pilha" style={{ gap: 12 }}><button type="button" className="b p g inicio" disabled={!comTexto.length || ocupado} onClick={() => tentar(async () => setPronto(await exportarPDF(livro, null)))}>{ocupado ? "Montando o livro…" : <>Gerar o livro em PDF<Ic n="seta" /></>}</button><p className="suave">{!comTexto.length ? "Escreva pelo menos um capítulo para gerar o livro." : semTexto ? `${semTexto === 1 ? "1 capítulo sem texto fica" : `${semTexto} capítulos sem texto ficam`} de fora.` : `${quantas(comTexto.length, "capítulo", "capítulos")}, com sumário e contracapa.`}</p></div>
+      </main>
+      {texto && <Janela titulo={texto.titulo} fechar={() => setTexto(null)}><Area rotulo={texto.campo === "sinopse" ? "Texto que vai atrás do livro" : "Texto"} valor={livro[texto.campo]} mudar={(v) => mudar({ [texto.campo]: v })} exemplo={texto.exemplo} limite={texto.limite} /><button type="button" className="b p inicio" onClick={() => setTexto(null)}>Concluir</button></Janela>}
+      {avulso !== null && <Janela titulo="PDF de um capítulo" fechar={() => setAvulso(null)}><label className="campo">Capítulo<select value={avulso} onChange={(e) => setAvulso(e.target.value)}>{comTexto.map((c) => <option key={c.id} value={c.id}>{nomeDoCapitulo(c, dados.capitulos)}</option>)}</select></label><p className="suave">Sai o título e o texto, sem capa.</p><div className="fila"><button type="button" className="b p" disabled={ocupado} onClick={() => tentar(async () => { const p = await exportarPDF(livro, avulso); baixar(p.arquivo, p.nome); setAvulso(null); avisar("O PDF está na pasta de downloads."); })}><Ic n="baixar" />Baixar PDF</button><button type="button" className="b q" onClick={() => setAvulso(null)}>Cancelar</button></div></Janela>}
+    </div>
   );
 }

@@ -12,7 +12,9 @@
     "start": "node servidor/index.ts",
     "dev": "vite",
     "build": "tsc && vite build",
-    "teste": "node --test testes/*.teste.ts"
+    "teste": "node --test testes/*.teste.ts",
+    "nuvem": "wrangler d1 migrations apply lunar --local && wrangler dev --port 5186",
+    "nova-senha": "node ferramentas/nova-senha.ts"
   },
   "dependencies": {
     "@fontsource/alegreya": "^6.0.1",

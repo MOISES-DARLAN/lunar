@@ -130,7 +130,7 @@ export function criarApp({ db, arquivos, copias, online }: Opcoes) {
   };
 
   app.get("/api/livros", async (c) =>
-    c.json(await listar(db, `SELECT l.id, l.titulo, l.autor, l.capa_id, l.capa_desenho, l.capa_cor, l.atualizado_em,
+    c.json(await listar(db, `SELECT l.id, l.titulo, l.autor, l.capa_id, l.titulo_na_capa, l.capa_desenho, l.capa_cor, l.atualizado_em,
       (SELECT COUNT(*) FROM capitulos c WHERE c.livro_id = l.id AND c.apagado_em IS NULL) AS capitulos,
       (SELECT COALESCE(SUM(palavras), 0) FROM capitulos c WHERE c.livro_id = l.id AND c.apagado_em IS NULL) AS palavras,
       (SELECT c.id FROM capitulos c WHERE c.livro_id = l.id AND c.apagado_em IS NULL AND c.pronto = 0 ORDER BY c.palavras > 0 DESC, c.ordem LIMIT 1) AS ultimo_capitulo
@@ -306,8 +306,8 @@ export function criarApp({ db, arquivos, copias, online }: Opcoes) {
   app.get("/api/apagados", async (c) => {
     await limparApagados(db);
     const [livros, capitulos] = await db.consultar([
-      sql(`SELECT l.id, l.titulo, l.autor, l.capa_id, l.capa_desenho, l.capa_cor, l.apagado_em, (SELECT COUNT(*) FROM capitulos c WHERE c.livro_id = l.id AND c.apagado_em IS NULL) AS capitulos FROM livros l WHERE ${NO_LIXO} ORDER BY l.apagado_em DESC`, c.get("dono")),
-      sql(`SELECT c.id, c.titulo, c.palavras, c.apagado_em, l.id AS livro_id, l.titulo AS livro, l.autor, l.capa_id, l.capa_desenho, l.capa_cor ${CAPITULO_NO_LIXO} ORDER BY c.apagado_em DESC`, c.get("dono")),
+      sql(`SELECT l.id, l.titulo, l.autor, l.capa_id, l.titulo_na_capa, l.capa_desenho, l.capa_cor, l.apagado_em, (SELECT COUNT(*) FROM capitulos c WHERE c.livro_id = l.id AND c.apagado_em IS NULL) AS capitulos FROM livros l WHERE ${NO_LIXO} ORDER BY l.apagado_em DESC`, c.get("dono")),
+      sql(`SELECT c.id, c.titulo, c.palavras, c.apagado_em, l.id AS livro_id, l.titulo AS livro, l.autor, l.capa_id, l.titulo_na_capa, l.capa_desenho, l.capa_cor ${CAPITULO_NO_LIXO} ORDER BY c.apagado_em DESC`, c.get("dono")),
     ]);
     return c.json({ livros, capitulos });
   });

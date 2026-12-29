@@ -1,124 +1,112 @@
-import { useCallback, useEffect, useState } from "react";
-import type { LivroNaLista } from "../../compartilhado/tipos.ts";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { faseDaEtapa } from "../../compartilhado/jornada.ts";
+import type { Dados, LivroNaLista } from "../../compartilhado/tipos.ts";
 import { pedir } from "../lib/api.ts";
+import { useAviso } from "../lib/aviso.tsx";
+import { abrirExemplo, comecarLivro } from "../lib/comecarLivro.ts";
+import { baixarCopia, trazerCopia } from "../lib/copia.ts";
 import { esvaziar } from "../lib/fila.ts";
 import { jaViu } from "../lib/primeiraVez.ts";
 import { caminho, ir } from "../lib/rota.ts";
-import { Capa } from "../pecas/Capa.tsx";
-import { Campo, Confirmar, Janela, Lua, palavras, quantas } from "../pecas/pecas.tsx";
+import { useSessao } from "../lib/sessao.ts";
+import { Arte, Estrelas, Mar, Tomo, capaDe } from "../pecas/cena.tsx";
+import { Ic } from "../pecas/icones.tsx";
+import { Lua, LuaViva } from "../pecas/LuaViva.tsx";
+import { CHEIA, Campo, Confirmar, Janela, Mais, palavras, quantas, useOcupado } from "../pecas/pecas.tsx";
+import type { Opcao } from "../pecas/pecas.tsx";
+import { Topo } from "../pecas/Topo.tsx";
+
+const emDestaque = (livros: LivroNaLista[]) => livros.find((l) => l.autor !== "Livro de exemplo") ?? livros[0];
+const ASTRO = { width: 440, left: "max(18px, calc(50vw - 622px))", top: 92 };
 
 export function Livros() {
+  const { modo, conta } = useSessao();
   const [livros, setLivros] = useState<LivroNaLista[] | null>(null);
-  const [erro, setErro] = useState("");
-  const [criando, setCriando] = useState(false);
-  const [titulo, setTitulo] = useState("");
-  const [apagar, setApagar] = useState<LivroNaLista | null>(null);
+  const [detalhe, setDetalhe] = useState<Dados | null>(null);
+  const [falha, setFalha] = useState("");
   const [renomear, setRenomear] = useState<LivroNaLista | null>(null);
+  const [apagar, setApagar] = useState<LivroNaLista | null>(null);
+  const [titulo, setTitulo] = useState("");
+  const [avisar, aviso] = useAviso();
+  const [ocupado, fazer] = useOcupado();
+  const arquivo = useRef<HTMLInputElement>(null);
 
   const ler = useCallback(async () => {
     try {
       await esvaziar();
       const lidos = await pedir<LivroNaLista[]>("GET", "/livros");
-      if (!lidos.length && !jaViu("apresentacao")) return location.replace("#/apresentacao");
+      if (!lidos.length && !jaViu("apresentacao") && modo === "local") return location.replace("#/inicio");
       setLivros(lidos);
-      setErro("");
-    } catch (motivo) {
-      setErro((motivo as Error).message);
+      setFalha("");
+      const destaque = emDestaque(lidos);
+      setDetalhe(destaque ? await pedir<Dados>("GET", `/livros/${destaque.id}`) : null);
+    } catch (erro) {
+      setFalha((erro as Error).message);
     }
-  }, []);
+  }, [modo]);
   useEffect(() => void ler(), [ler]);
 
-  const tentar = async (acao: () => Promise<unknown>) => {
-    try {
-      await acao();
-    } catch (motivo) {
-      setErro((motivo as Error).message);
-      setRenomear(null);
-      setApagar(null);
-      setCriando(false);
-    }
-  };
-  const criar = () => tentar(async () => ir(caminho((await pedir<{ id: string }>("POST", "/livros", { titulo })).id, "comecar")));
-
-  const exemplo = () => tentar(async () => {
-    const { id, etapa } = await pedir<{ id: string; etapa: string | null }>("POST", "/livros/exemplo", {});
-    ir(caminho(id, "enredo", etapa));
-  });
-  const [recente, ...outros] = livros ?? [];
-  const resumo = (l: LivroNaLista) => `${l.autor === "Livro de exemplo" ? "Livro de exemplo, " : ""}${l.capitulos ? `${quantas(l.capitulos, "capítulo", "capítulos")}, ${palavras(l.palavras).toLowerCase()}` : "sem capítulos ainda"}`.replace(/^./, (c) => c.toUpperCase());
-  const acoes = (l: LivroNaLista) => (
-    <>
-      <button type="button" className="simples" onClick={() => (setTitulo(l.titulo), setRenomear(l))}>Renomear</button>
-      <button type="button" className="simples" onClick={() => setApagar(l)}>Apagar</button>
-    </>
-  );
+  const tentar = (acao: () => Promise<unknown>) => void fazer(() => acao().catch((erro: Error) => avisar(erro.message)));
+  const recente = emDestaque(livros ?? []);
+  const outros = (livros ?? []).filter((l) => l !== recente);
+  const resumo = (l: LivroNaLista) => (l.capitulos ? `${quantas(l.capitulos, "capítulo", "capítulos")}, ${palavras(l.palavras).toLowerCase()}` : "Sem capítulos ainda");
+  const opcoes = (l: LivroNaLista): Opcao[] => [
+    { icone: "trama", nome: "Abrir enredo", fazer: () => ir(caminho(l.id, "enredo")) },
+    { icone: "livro", nome: "Capa e PDF", fazer: () => ir(caminho(l.id, "pdf")) },
+    { icone: "lapis", nome: "Renomear", fazer: () => (setTitulo(l.titulo), setRenomear(l)) },
+    { icone: "baixar", nome: "Baixar cópia", fazer: () => tentar(async () => (await baixarCopia(l.id), avisar("Cópia na pasta de downloads."))) },
+    { icone: "lixo", nome: "Apagar livro", fazer: () => setApagar(l) },
+  ];
+  const etapas = detalhe?.livro.id === recente?.id ? (detalhe?.etapas.filter((e) => !e.pulada) ?? []) : [];
+  const parou = detalhe && etapas.find((e) => [0, 1, 2].includes(faseDaEtapa(e.id, detalhe)));
 
   return (
-    <div className="entrada">
-      <aside>
-        <div className="marca" style={{ font: "800 34px/1 var(--livro)" }}>Lunar</div>
-        <Lua fase={3} tamanho={300} muda />
-        <p style={{ color: "#D5E3E4" }}>Você escreve a história. A Lunar organiza as ideias e mostra o caminho.</p>
-      </aside>
-      <main className="alto">
-        <div className="pilha">
-          <div className="fila pontas"><h1>Meus livros</h1><button type="button" className="principal" onClick={() => (setTitulo(""), setCriando(true))}>Novo livro</button></div>
-          {erro && <div className="erro" role="alert">{erro} <button type="button" className="simples" onClick={() => void ler()}>Tentar de novo</button></div>}
-          {livros?.length === 0 && (
-            <div className="vazio"><h2>Seu primeiro livro começa aqui</h2><p>Basta a vontade de escrever. A Lunar faz quatro perguntas para dar o primeiro passo.</p><div className="fila"><button type="button" className="principal" onClick={() => void criar()}>Começar meu livro</button><button type="button" className="segundo" onClick={() => void exemplo()}>Explorar um livro de exemplo</button></div></div>
-          )}
-          {recente && (
-            <section className="continuar">
-              <Capa titulo={recente.titulo} autor={recente.autor} imagemId={recente.capa_id} />
-              <div>
-                <div><h2>{recente.titulo}</h2><p className="suave">{resumo(recente)}</p></div>
-                <a className="principal" href={caminho(recente.id, recente.palavras ? "capitulos" : "enredo")}>Continuar</a>
-                <div className="fila">{acoes(recente)}</div>
-              </div>
-            </section>
-          )}
-          {outros.length > 0 && (
-            <ul className="linhas">
-              {outros.map((l) => (
-                <li key={l.id}>
-                  <Capa titulo={l.titulo} autor={l.autor} imagemId={l.capa_id} />
-                  <div className="cresce">
-                    <a href={caminho(l.id, "enredo")} style={{ font: "700 25px/1.2 var(--livro)", textDecoration: "none", overflowWrap: "anywhere" }}>{l.titulo}</a>
-                    <div className="suave">{resumo(l)}</div>
-                  </div>
-                  {acoes(l)}
-                </li>
-              ))}
-            </ul>
-          )}
-          <div className="fila" style={{ gap: "8px 28px" }}><a href="#/copias">Cópias de segurança</a><a href="#/apresentacao">Rever a apresentação</a>{livros && livros.length > 0 && <button type="button" className="simples" onClick={() => void exemplo()}>Abrir livro de exemplo</button>}</div>
-        </div>
-      </main>
-      {criando && (
-        <Janela titulo="Novo livro" fechar={() => setCriando(false)}>
-          <form className="pilha" onSubmit={(e) => (e.preventDefault(), void criar())}>
-            <Campo rotulo="Título" valor={titulo} mudar={setTitulo} exemplo="Pode deixar em branco e decidir depois" limite={300} />
-            <div className="fila"><button className="principal">Criar livro</button><button type="button" className="segundo" onClick={() => setCriando(false)}>Cancelar</button></div>
-          </form>
-        </Janela>
+    <>
+      <div className="ceu escuro chega" style={{ minHeight: recente || !livros ? 560 : "100vh" }}>
+        <Estrelas /><LuaViva cheia={recente ? 1 : 0.12} inicio={0} className="astro" style={ASTRO} /><Mar altura="130px" />
+        <Topo parte="livros" avisar={avisar} />
+        {falha && <div className="destaque" style={{ display: "block" }}><div className="alerta" role="alert">{falha}</div><button type="button" className="b c" style={{ marginTop: 16 }} onClick={() => void ler()}>Tentar de novo</button></div>}
+        {recente && (
+          <section className="destaque">
+            <Tomo livro={recente} />
+            <div>
+              <h1>{recente.titulo}</h1>
+              <p className="info">{resumo(recente)}.{parou ? ` Você está em ${parou.nome}.` : ""}</p>
+              <div className="luas12" style={{ minHeight: 32, flexWrap: "wrap" }} role="img" aria-label={detalhe ? `${etapas.filter((e) => faseDaEtapa(e.id, detalhe) === 3).length} de ${etapas.length} etapas prontas` : undefined}>{detalhe && etapas.map((e) => <Lua key={e.id} cheia={CHEIA[faseDaEtapa(e.id, detalhe)]} />)}</div>
+              <div className="fila"><a className="b p g" href={recente.ultimo_capitulo ? caminho(recente.id, "escrever", recente.ultimo_capitulo) : caminho(recente.id, "enredo")}>{recente.ultimo_capitulo ? "Continuar escrevendo" : "Continuar"}<Ic n="seta" /></a><Mais lado="esq" rotulo="Mais opções do livro" classe="b c i g" opcoes={opcoes(recente)} /></div>
+            </div>
+          </section>
+        )}
+        {livros?.length === 0 && (
+          <section className="destaque">
+            <Tomo livro={capaDe("mar", "lilas", "Sua história", conta?.nome || "Seu nome")} />
+            <div><h1>{conta?.nome ? `Boas-vindas, ${conta.nome.split(" ")[0]}` : "Seu primeiro livro começa aqui"}</h1><p className="info" style={{ maxWidth: "32em" }}>Basta a vontade de escrever. Quatro perguntas dão o primeiro passo, e nenhuma resposta é definitiva.</p>
+              <div className="fila"><button type="button" className="b p g" disabled={ocupado} onClick={() => tentar(comecarLivro)}>Começar meu livro<Ic n="seta" /></button><button type="button" className="b c g" disabled={ocupado} onClick={() => tentar(abrirExemplo)}>Ver um exemplo</button><button type="button" className="b q" onClick={() => arquivo.current?.click()}><Ic n="subir" />Trazer um livro</button></div></div>
+          </section>
+        )}
+      </div>
+      {recente && (
+        <section className="estante">
+          <div className="fila pontas"><h2>Sua estante</h2><div className="fila"><button type="button" className="b q" disabled={ocupado} onClick={() => tentar(abrirExemplo)}><Ic n="livro" />Ver um exemplo</button><button type="button" className="b c" disabled={ocupado} onClick={() => arquivo.current?.click()}><Ic n="subir" />Trazer um livro</button></div></div>
+          <div className="prateleira">
+            <div className="vol novo"><button type="button" disabled={ocupado} onClick={() => tentar(comecarLivro)}><div className="arte"><Ic n="mais" /></div><strong>Novo livro</strong><small>Comece com quatro perguntas</small></button></div>
+            {outros.map((l) => (
+              <div key={l.id} className="vol"><a href={caminho(l.id, l.palavras ? "capitulos" : "enredo")}><Arte livro={l} /><strong>{l.titulo}</strong><small>{l.autor === "Livro de exemplo" ? "Livro de exemplo" : resumo(l)}</small></a><div className="opcoes"><Mais rotulo={`Opções de ${l.titulo}`} opcoes={opcoes(l)} /></div></div>
+            ))}
+          </div>
+        </section>
       )}
+      <input ref={arquivo} type="file" accept=".json" hidden aria-label="Arquivo do livro" onChange={(e) => { const f = e.target.files?.[0]; e.target.value = ""; if (f) tentar(async () => { avisar("Trazendo o livro…"); ir(caminho(await trazerCopia(f), "capitulos")); }); }} />
       {renomear && (
         <Janela titulo="Renomear livro" fechar={() => setRenomear(null)}>
-          <form className="pilha" onSubmit={(e) => { e.preventDefault(); void tentar(async () => { await pedir("PATCH", `/livros/${renomear.id}`, { titulo: titulo.trim() }); setRenomear(null); await ler(); }); }}>
+          <form className="pilha" onSubmit={(e) => { e.preventDefault(); tentar(async () => { await pedir("PATCH", `/livros/${renomear.id}`, { titulo: titulo.trim() }); setRenomear(null); await ler(); }); }}>
             <Campo rotulo="Título" valor={titulo} mudar={setTitulo} limite={300} />
-            <div className="fila"><button className="principal" disabled={!titulo.trim()}>Salvar título</button><button type="button" className="segundo" onClick={() => setRenomear(null)}>Cancelar</button></div>
+            <div className="fila"><button className="b p" disabled={!titulo.trim() || ocupado}>Salvar título</button><button type="button" className="b q" onClick={() => setRenomear(null)}>Cancelar</button></div>
           </form>
         </Janela>
       )}
-      {apagar && (
-        <Confirmar
-          titulo={`Apagar "${apagar.titulo}"?`}
-          texto={`Vão junto ${quantas(apagar.capitulos, "capítulo", "capítulos")}, os personagens, os lugares e o enredo. Uma cópia fica guardada em Cópias de segurança.`}
-          acao="Apagar livro"
-          sim={() => tentar(async () => { await pedir("DELETE", `/livros/${apagar.id}`); await ler(); })}
-          fechar={() => setApagar(null)}
-        />
-      )}
-    </div>
+      {apagar && <Confirmar titulo={`Apagar "${apagar.titulo}"?`} texto="O livro fica em Apagados por 30 dias. Até lá, você pode recuperar." acao="Apagar livro" fechar={() => setApagar(null)} sim={async () => { await pedir("DELETE", `/livros/${apagar.id}`).catch((erro: Error) => { avisar(erro.message); throw erro; }); await ler(); avisar("O livro foi para Apagados."); }} />}
+      {aviso}
+    </>
   );
 }

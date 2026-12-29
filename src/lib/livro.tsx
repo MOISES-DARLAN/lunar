@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState } 
 import type { ReactNode } from "react";
 import type { Dados, Ligacao, Livro, Tabela } from "../../compartilhado/tipos.ts";
 import { pedir } from "./api.ts";
+import { LuaViva } from "../pecas/LuaViva.tsx";
 import { esvaziar, pendenteDe, salvar } from "./fila.ts";
 
 type Acoes = {
@@ -86,7 +87,7 @@ export function ProvedorDoLivro({ id, children, aoFalhar }: { id: string; childr
     };
   }, [id, recarregar]);
 
-  if (!dados) return <p className="carregando">Abrindo o livro…</p>;
+  if (!dados) return <div className="carregando" role="status" aria-label="Abrindo o livro"><LuaViva cheia={1} inicio={0} /></div>;
   return (
     <Contexto.Provider value={{ dados, ...acoes }}>
       {children}

@@ -17,8 +17,8 @@ export class Amparo extends Component<{ children: ReactNode }, { caiu: boolean }
         <h1>Esta tela parou de funcionar</h1>
         <p>O que você escreveu está guardado. Abra a tela de novo para continuar.</p>
         <div className="fila">
-          <button type="button" className="principal" onClick={() => location.reload()}>Abrir de novo</button>
-          <button type="button" className="segundo" onClick={() => { location.hash = "#/"; location.reload(); }}>Meus livros</button>
+          <button type="button" className="b p" onClick={() => location.reload()}>Abrir de novo</button>
+          <button type="button" className="b c" onClick={() => { location.hash = "#/"; location.reload(); }}>Meus livros</button>
         </div>
       </main>
     );

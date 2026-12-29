@@ -2,10 +2,11 @@ export type Livro = {
   id: string; titulo: string; autor: string; dedicatoria: string; sinopse: string; sobre_autor: string;
   capa_id: string | null; titulo_na_capa: number; capa_desenho: string; capa_cor: string; criado_em: string; atualizado_em: string;
 };
-export type LivroNaLista = Pick<Livro, "id" | "titulo" | "autor" | "capa_id" | "capa_desenho" | "capa_cor" | "atualizado_em"> & { capitulos: number; palavras: number; ultimo_capitulo: string | null };
+export type DaCapa = Pick<Livro, "titulo" | "autor" | "capa_id" | "titulo_na_capa" | "capa_desenho" | "capa_cor">;
+export type LivroNaLista = DaCapa & Pick<Livro, "id" | "atualizado_em"> & { capitulos: number; palavras: number; ultimo_capitulo: string | null };
 export type Apagados = {
-  livros: (Pick<Livro, "id" | "titulo" | "autor" | "capa_id" | "capa_desenho" | "capa_cor"> & { apagado_em: string; capitulos: number })[];
-  capitulos: { id: string; titulo: string; palavras: number; apagado_em: string; livro_id: string; livro: string; autor: string; capa_id: string | null; capa_desenho: string; capa_cor: string }[];
+  livros: (DaCapa & { id: string; apagado_em: string; capitulos: number })[];
+  capitulos: (Omit<DaCapa, "titulo"> & { id: string; titulo: string; palavras: number; apagado_em: string; livro_id: string; livro: string })[];
 };
 export type Conta = { id: string; nome: string; email: string };
 export type Sessao = { modo: "local" | "online"; conta: Conta | null; robo: string | null };

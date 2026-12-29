@@ -5,6 +5,7 @@ import type { Livro } from "../../compartilhado/tipos.ts";
 import { pedir } from "./api.ts";
 import { esvaziar } from "./fila.ts";
 
+export type PDFPronto = { arquivo: Blob; nome: string; paginas: number };
 type TextoDoCapitulo = { id: string; titulo: string; texto: string };
 
 export function baixar(conteudo: Blob, nome: string) {
@@ -16,7 +17,7 @@ export function baixar(conteudo: Blob, nome: string) {
   setTimeout(() => URL.revokeObjectURL(endereco), 60_000);
 }
 
-async function emBase64(endereco: string): Promise<string> {
+export async function emBase64(endereco: string): Promise<string> {
   const resposta = await fetch(endereco);
   if (!resposta.ok) throw new Error("Não encontrei um arquivo necessário para montar o PDF.");
   const blob = await resposta.blob();
@@ -45,7 +46,7 @@ function carregarGerador() {
   return pronto;
 }
 
-export async function exportarPDF(livro: Livro, capituloId: string | null): Promise<void> {
+export async function exportarPDF(livro: Livro, capituloId: string | null): Promise<PDFPronto> {
   await esvaziar();
   const [gerador, textos] = await Promise.all([carregarGerador(), pedir<TextoDoCapitulo[]>("GET", `/livros/${livro.id}/textos`)]);
   const todos = textos.map((c, i) => ({ id: c.id, numero: i + 1, titulo: c.titulo.trim(), documento: lerDocumento(c.texto) }));
@@ -67,9 +68,17 @@ export async function exportarPDF(livro: Livro, capituloId: string | null): Prom
       sobreAutor: livro.sobre_autor,
       capa: livro.capa_id ? await emBase64(`/api/imagens/${livro.capa_id}`) : null,
       tituloNaCapa: Boolean(livro.titulo_na_capa),
+      desenho: livro.capa_desenho,
+      cor: livro.capa_cor,
       capitulos: comTexto.map((c, i) => ({ ...c, numero: i + 1 })),
     });
   }
-  const blob: Blob = await gerador.createPdf(definicao).getBlob();
-  baixar(blob, `${nomeDoArquivo(nome)}.pdf`);
+  let paginas = 0;
+  const { footer } = definicao;
+  definicao.footer = (atual, total, tamanho) => {
+    paginas = total;
+    return typeof footer === "function" ? footer(atual, total, tamanho) : (footer ?? "");
+  };
+  const arquivo: Blob = await gerador.createPdf(definicao).getBlob();
+  return { arquivo, paginas, nome: `${nomeDoArquivo(nome)}.pdf` };
 }
