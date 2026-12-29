@@ -4,7 +4,7 @@ import type { Conta } from "../compartilhado/tipos.ts";
 import type { Banco, Linha } from "./banco.ts";
 import { Recusa, agora, inserir, novoId, sql, um } from "./banco.ts";
 
-const ITERACOES = 10_000;
+const ITERACOES = 1_000;
 const DIAS_DE_SESSAO = 90;
 const HORAS_DO_LINK = 24;
 const COOKIE = "lunar_sessao";
