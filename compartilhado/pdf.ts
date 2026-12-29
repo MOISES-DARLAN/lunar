@@ -77,7 +77,7 @@ function tamanhoDoTitulo(titulo: string): number {
   return Math.min(porTamanho, Math.floor(520 / maior));
 }
 
-const DESENHO_DA_CAPA = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 420"><rect width="280" height="420" fill="${PETROLEO}"/><circle cx="140" cy="262" r="88" fill="${LUA}"/><path d="M0 344C60 318 110 334 160 346C210 358 248 338 280 344V420H0Z" fill="${NOITE}"/><path d="M0 380C70 362 130 388 190 378C232 371 260 378 280 374V420H0Z" fill="#0A2329"/></svg>`;
+export const DESENHO_DA_CAPA = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 280 420"><rect width="280" height="420" fill="${PETROLEO}"/><circle cx="140" cy="262" r="88" fill="${LUA}"/><path d="M0 344C60 318 110 334 160 346C210 358 248 338 280 344V420H0Z" fill="${NOITE}"/><path d="M0 380C70 362 130 388 190 378C232 371 260 378 280 374V420H0Z" fill="#0A2329"/></svg>`;
 
 function fundo(cor: string): Content {
   return { canvas: [{ type: "rect", x: 0, y: 0, w: LARGURA, h: ALTURA, color: cor }], absolutePosition: { x: 0, y: 0 } };

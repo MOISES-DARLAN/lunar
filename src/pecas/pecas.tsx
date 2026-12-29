@@ -200,3 +200,4 @@ export function Seta({ sentido }: { sentido: "cima" | "baixo" }) {
 
 export const quantas = (n: number, um: string, muitos: string) => `${n.toLocaleString("pt-BR")} ${n === 1 ? um : muitos}`;
 export const palavras = (n: number) => (n ? quantas(n, "palavra", "palavras") : "Sem texto");
+export const nomeDoCapitulo = (c: { id: string; titulo: string }, todos: { id: string }[]) => `${todos.findIndex((x) => x.id === c.id) + 1}. ${c.titulo.trim() || "Sem título"}`;
