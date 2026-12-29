@@ -13,5 +13,5 @@
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "types": ["node", "vite/client"]
   },
-  "include": ["src", "servidor", "compartilhado", "testes"]
+  "include": ["src", "servidor", "nuvem", "ferramentas", "compartilhado", "testes"]
 }

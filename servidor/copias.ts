@@ -1,10 +1,10 @@
-import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, readdirSync, renameSync, rmSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { DatabaseSync } from "node:sqlite";
-import { nomeDoArquivo } from "../compartilhado/nomes.ts";
-import type { Banco } from "./banco.ts";
-import { Recusa, listar, um } from "./banco.ts";
+import { Recusa, listar } from "./banco.ts";
 import { exportarLivro, restaurarLivro } from "./livros.ts";
+import { NOME_DE_IMAGEM } from "./pasta.ts";
+import { Sqlite } from "./sqlite.ts";
 
 const DIAS_GUARDADOS = 60;
 const INTERVALO = 20 * 60 * 1000;
@@ -16,13 +16,15 @@ function dia(data: Date): string {
   return `${data.getFullYear()}-${p(data.getMonth() + 1)}-${p(data.getDate())}`;
 }
 
+const imagemExistente = (arquivo: string) => (NOME_DE_IMAGEM.test(arquivo) ? arquivo : "");
+
 export class Copias {
-  db: Banco;
+  db: Sqlite;
   pasta: string;
   relogio: () => Date;
   ultima = 0;
 
-  constructor(db: Banco, pasta: string, relogio: () => Date = () => new Date()) {
+  constructor(db: Sqlite, pasta: string, relogio: () => Date = () => new Date()) {
     this.db = db;
     this.pasta = pasta;
     this.relogio = relogio;
@@ -37,7 +39,7 @@ export class Copias {
     const destino = join(this.pasta, "copias", arquivo);
     const provisorio = `${destino}.parcial`;
     rmSync(provisorio, { force: true });
-    this.db.prepare("VACUUM INTO ?").run(provisorio);
+    this.db.bruto.prepare("VACUUM INTO ?").run(provisorio);
     renameSync(provisorio, destino);
   }
 
@@ -57,13 +59,6 @@ export class Copias {
     }
   }
 
-  guardarApagado(livroId: string, motivo: string): void {
-    const pacote = exportarLivro(this.db, livroId, null);
-    const quando = this.relogio().toISOString().slice(0, 19).replaceAll(":", "-");
-    const nome = `${quando} ${nomeDoArquivo(String(pacote.livro.titulo))} (${motivo}).lunar.json`;
-    writeFileSync(join(this.pasta, "copias", "apagados", nome), JSON.stringify(pacote));
-  }
-
   listar() {
     const apagados = readdirSync(join(this.pasta, "copias", "apagados")).filter((a) => APAGADO.test(a)).sort().reverse();
     return {
@@ -72,14 +67,14 @@ export class Copias {
     };
   }
 
-  private abrir<T>(arquivo: string, acao: (copia: Banco) => T): T {
+  private async abrir<T>(arquivo: string, acao: (copia: Sqlite) => Promise<T>): Promise<T> {
     const caminho = join(this.pasta, "copias", arquivo);
     if (!COPIA_DIARIA.test(arquivo) || !existsSync(caminho)) throw new Recusa("Essa cópia não existe mais.", 404);
-    const copia = new DatabaseSync(caminho, { readOnly: true });
+    const copia = new Sqlite(new DatabaseSync(caminho, { readOnly: true }));
     try {
-      return acao(copia);
+      return await acao(copia);
     } finally {
-      copia.close();
+      copia.fechar();
     }
   }
 
@@ -89,22 +84,17 @@ export class Copias {
     );
   }
 
-  restaurarDoDia(arquivo: string, livroId: string): string {
-    const pacote = this.abrir(arquivo, (copia) => exportarLivro(copia, livroId, null));
-    return this.trazer(pacote, `cópia de ${arquivo.slice(8, 10)}/${arquivo.slice(5, 7)}`);
+  async restaurarDoDia(arquivo: string, livroId: string): Promise<string> {
+    const pacote = await this.abrir(arquivo, (copia) => {
+      const colunas = copia.bruto.prepare("PRAGMA table_info(capitulos)").all();
+      return exportarLivro(copia, livroId, !colunas.some((c) => c.name === "apagado_em"));
+    });
+    return (await restaurarLivro(this.db, "local", pacote, `cópia de ${arquivo.slice(8, 10)}/${arquivo.slice(5, 7)}`, imagemExistente)).id;
   }
 
-  restaurarApagado(arquivo: string): string {
+  async restaurarApagado(arquivo: string): Promise<string> {
     const caminho = join(this.pasta, "copias", "apagados", arquivo);
     if (!APAGADO.test(arquivo) || !existsSync(caminho)) throw new Recusa("Essa cópia não existe mais.", 404);
-    return this.trazer(JSON.parse(readFileSync(caminho, "utf8")), "recuperado");
-  }
-
-  trazer(pacote: unknown, marca: string): string {
-    const id = restaurarLivro(this.db, this.pasta, pacote);
-    const titulo = um<{ titulo: string }>(this.db, "SELECT titulo FROM livros WHERE id = ?", id)!.titulo;
-    const repetido = um(this.db, "SELECT id FROM livros WHERE titulo = ? AND id <> ?", titulo, id);
-    if (repetido) this.db.prepare("UPDATE livros SET titulo = ? WHERE id = ?").run(`${titulo} (${marca})`, id);
-    return id;
+    return (await restaurarLivro(this.db, "local", JSON.parse(readFileSync(caminho, "utf8")), "recuperado", imagemExistente)).id;
   }
 }
