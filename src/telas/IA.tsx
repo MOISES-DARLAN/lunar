@@ -57,7 +57,7 @@ export function IA() {
 
   return (
     <main className="pagina">
-      <div className="pilha" style={{ gap: 10 }}><a className="b q inicio" style={{ marginLeft: -16 }} href={caminho(dados.livro.id, "enredo")}><Ic n="volta" />Enredo</a><h1>Organizar com uma IA</h1><p className="suave" style={{ maxWidth: "38em", fontSize: 21 }}>A Lunar junta suas ideias num pedido pronto. Você cola na IA que já usa e traz a resposta de volta.</p></div>
+      <div className="pilha" style={{ gap: 10 }}><a className="b q inicio" style={{ marginLeft: -16 }} href={caminho(dados.livro.id, "enredo")}><Ic n="volta" />Enredo</a><h1>Organizar com uma IA</h1><p className="suave" style={{ maxWidth: "38em", fontSize: 18.7 }}>A Lunar junta suas ideias num pedido pronto. Você cola na IA que já usa e traz a resposta de volta.</p></div>
       {(trazidos > 0 || dados.desfazer) && !itens && (
         <div className="convite">
           <b role="status">{trazidos > 0 ? `${quantas(trazidos, "item entrou", "itens entraram")} no livro.` : `Última importação: ${new Date(dados.desfazer!.criado_em).toLocaleString("pt-BR", { dateStyle: "short", timeStyle: "short" })}.`}</b>

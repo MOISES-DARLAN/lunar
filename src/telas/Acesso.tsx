@@ -102,7 +102,7 @@ export function Criar() {
         <Senha rotulo="Senha" valor={senha} mudar={setSenha} dica="Pelo menos 8 caracteres" erro={erros.senha} completar="new-password" />
         {robo && <Robo chave={robo} verificacao={verificacao} />}
         <button className="b p g l" disabled={ocupado}>{ocupado ? "Criando…" : "Criar minha conta"}</button>
-        <p className="suave" style={{ fontSize: 16 }}>Ao criar a conta, você concorda com a <a className="no-texto" href="#/privacidade">política de privacidade</a>.</p>
+        <p className="suave" style={{ fontSize: 14.5 }}>Ao criar a conta, você concorda com a <a className="no-texto" href="#/privacidade">política de privacidade</a>.</p>
       </form>
     </Porta>
   );

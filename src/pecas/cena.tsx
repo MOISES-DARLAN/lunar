@@ -66,8 +66,22 @@ export function EscolhaDeCapa({ desenho, cor, mudar }: { desenho: string; cor: s
 
 const TONS = [["#F7D154", "#14282B"], ["#DDD5F2", "#3A2D63"], ["#BFDAD9", "#123F47"], ["#F3B9C8", "#5B2A55"], ["#1C525B", "#FFFFFF"]];
 
+const tomDe = (id: string) => [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % TONS.length;
+let elenco = new Map<string, number>();
+
+export function vestirElenco(ids: string[]) {
+  const usos = TONS.map(() => 0);
+  elenco = new Map(ids.map((id) => {
+    const menos = Math.min(...usos);
+    let tom = tomDe(id);
+    while (usos[tom] > menos) tom = (tom + 1) % TONS.length;
+    usos[tom] += 1;
+    return [id, tom];
+  }));
+}
+
 export function Rosto({ pessoa, grande }: { pessoa: { id: string; nome: string; imagem_id: string | null }; grande?: boolean }) {
-  const [fundo, letra] = TONS[[...pessoa.id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7) % TONS.length];
+  const [fundo, letra] = TONS[elenco.get(pessoa.id) ?? tomDe(pessoa.id)];
   return <span className={grande ? "rosto gr" : "rosto"} style={{ "--c": fundo, "--k": letra } as CSSProperties} aria-hidden="true">{pessoa.nome.trim().charAt(0).toUpperCase() || "?"}{pessoa.imagem_id && <img src={`/api/imagens/${pessoa.imagem_id}`} alt="" />}</span>;
 }
 

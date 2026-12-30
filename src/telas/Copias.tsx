@@ -22,11 +22,11 @@ export function Copias() {
       <div style={{ background: "var(--noite)" }}><Topo parte="copias" avisar={avisar} /></div>
       <main className="conta">
         <h1 style={{ margin: 0 }}>Cópias por dia</h1>
-        <p className="suave" style={{ fontSize: 20, marginBottom: 18 }}>A Lunar guarda uma cópia de cada dia em que você escreve. Restaurar cria um livro novo; o de hoje não é trocado.</p>
+        <p className="suave" style={{ fontSize: 17.8, marginBottom: 18 }}>A Lunar guarda uma cópia de cada dia em que você escreve. Restaurar cria um livro novo; o de hoje não é trocado.</p>
         {lista?.dias.length === 0 && <div className="vazio"><h2>Nenhuma cópia ainda</h2><p>A primeira é feita quando você começar a escrever.</p></div>}
         {lista?.dias.map((d) => (
           <details key={d.arquivo} className="quadro" onToggle={(e) => { if (e.currentTarget.open && !livros[d.arquivo]) tentar(async () => { const l = await pedir<LivroDoDia[]>("GET", `/copias/dias/${d.arquivo}`); setLivros((x) => ({ ...x, [d.arquivo]: l })); }); }}>
-            <summary style={{ fontWeight: 800, fontSize: 20, cursor: "pointer" }}>{porExtenso(d.dia)}</summary>
+            <summary style={{ fontWeight: 650, fontSize: 17.8, cursor: "pointer" }}>{porExtenso(d.dia)}</summary>
             <ul className="linhas" style={{ marginTop: 18 }}>{livros[d.arquivo]?.map((l) => <li key={l.id}><span className="cresce"><b>{l.titulo}</b><br /><span className="suave">{palavras(l.palavras)}</span></span><button type="button" className="b c" disabled={ocupado} onClick={() => restaurar(`/copias/dias/${d.arquivo}/restaurar`, { livro_id: l.id })}>Restaurar</button></li>)}{livros[d.arquivo]?.length === 0 && <li className="suave">Nenhum livro nesse dia</li>}</ul>
           </details>
         ))}

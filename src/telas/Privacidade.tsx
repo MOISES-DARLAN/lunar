@@ -8,7 +8,7 @@ export function Privacidade() {
       <div style={{ background: "var(--noite)" }}><header className="barra-site escuro"><Marca /><button type="button" className="b c" onClick={() => (history.length > 1 ? history.back() : (location.hash = "#/"))}>Voltar</button></header></div>
       <main className="texto-longo">
         <h1>Seus textos são seus</h1>
-        <p className="serif" style={{ fontSize: 23 }}>Esta página diz, sem rodeios, onde eles ficam e quem pode chegar até eles.</p>
+        <p className="serif" style={{ fontSize: 20.5 }}>Esta página diz, sem rodeios, onde eles ficam e quem pode chegar até eles.</p>
         {online ? (
           <>
             <h2>O que a Lunar guarda</h2><p>Seu nome, seu e-mail, um código que confirma sua senha sem revelá-la e o que você cria: livros, fichas, imagens e versões dos capítulos. Para barrar abusos, guarda por até 2 dias um código embaralhado do endereço de internet usado para entrar.</p>

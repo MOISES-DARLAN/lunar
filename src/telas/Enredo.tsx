@@ -69,7 +69,7 @@ function Detalhe({ etapa, novaEtapa }: { etapa: Etapa; novaEtapa: () => void }) 
   return (
     <div className="corpo">
       <div className="pilha" style={{ gap: 34 }}>
-        <div><h2>{etapa.nome}</h2>{etapa.explica.trim() && <p style={{ marginTop: 12, maxWidth: "38em", fontSize: 20, color: "var(--texto2)" }}>{preencher(etapa.explica, dados)}</p>}</div>
+        <div><h2>{etapa.nome}</h2>{etapa.explica.trim() && <p style={{ marginTop: 12, maxWidth: "38em", fontSize: 17.8, color: "var(--texto2)" }}>{preencher(etapa.explica, dados)}</p>}</div>
         {etapa.pulada ? <div className="convite"><b>Você pulou esta etapa</b><p>O que já foi escrito nela continua guardado.</p><button type="button" className="b c" onClick={() => mudar("etapas", etapa.id, { pulada: 0 })}>Voltar a usar</button></div> : null}
         {perguntas.map((p, i) => <label key={p.id} className="perg" data-guia={i === 0 ? "pergunta" : undefined}><b>{preencher(p.texto, dados)}</b><textarea value={p.resposta} onChange={(e) => mudar("perguntas", p.id, { resposta: e.target.value })} placeholder="Ainda não sei" spellCheck /></label>)}
         {faltam.map((p) => <div key={p.id} className="convite" style={{ flexDirection: "row", flexWrap: "wrap", alignItems: "center", justifyContent: "space-between" }}><b>Falta alguém: {p.nome.toLocaleLowerCase("pt-BR")}</b><a className="b c" href={caminho(livro, "personagens", `novo-${p.id}`)}><Ic n="mais" />Criar agora</a></div>)}

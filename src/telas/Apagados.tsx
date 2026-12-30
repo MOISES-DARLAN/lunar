@@ -41,7 +41,7 @@ export function Apagados() {
       <div style={{ background: "var(--noite)" }}><Topo parte="apagados" avisar={avisar} /></div>
       <main className="conta">
         <h1 style={{ margin: 0 }}>Apagados</h1>
-        <p className="suave" style={{ fontSize: 20, marginBottom: 18 }}>Mudou de ideia? Tudo fica guardado aqui por 30 dias.</p>
+        <p className="suave" style={{ fontSize: 17.8, marginBottom: 18 }}>Mudou de ideia? Tudo fica guardado aqui por 30 dias.</p>
         {itens?.length === 0 && <div className="vazio"><h2>Nada por aqui</h2><p>Livros e capítulos que você apagar aparecem nesta tela.</p></div>}
         {itens?.map((i) => (
           <div key={i.id} className="resto"><Arte semTexto livro={i.capa} /><div><b>{i.nome}</b><p className="suave">{i.detalhe}. {prazo(i.quando)}</p></div>

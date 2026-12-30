@@ -54,11 +54,11 @@ function Ficha({ p }: { p: Personagem }) {
         <Mais rotulo="Opções do personagem" classe="b c i" opcoes={[p.imagem_id && { icone: "imagem", nome: "Tirar imagem", fazer: () => mudar("personagens", p.id, { imagem_id: null }) }, { icone: "lixo", nome: "Apagar personagem", fazer: () => setExcluir(true) }]} />
       </header>
       <section className="pilha">
-        <div className="fila pontas"><h2 style={{ fontSize: 34 }}>Família e relações</h2>{dados.personagens.length > 1 && <button type="button" className="b c" onClick={() => setLigando("nova")}><Ic n="ligar" />Ligar a alguém</button>}</div>
+        <div className="fila pontas"><h2 style={{ fontSize: 30.3 }}>Família e relações</h2>{dados.personagens.length > 1 && <button type="button" className="b c" onClick={() => setLigando("nova")}><Ic n="ligar" />Ligar a alguém</button>}</div>
         {dados.personagens.length < 2 && <p className="suave">Crie outro personagem para poder ligar os dois.</p>}
         {relacoes.length > 0 && <div className="lacos">{relacoes.map((r) => {
           const outro = dados.personagens.find((x) => x.id === (r.a_id === p.id ? r.b_id : r.a_id));
-          return outro && <button key={r.id} type="button" className="laco" aria-label={`Editar ligação com ${outro.nome}`} onClick={() => setLigando(r)}><Rosto pessoa={outro} /><span><b style={{ fontSize: 21 }}>{outro.nome}</b><br /><span className="suave">{(r.a_id === p.id ? r.b_e : r.a_e) || "Sem parentesco"}</span></span>{r.texto.trim() && <p>{r.texto}</p>}</button>;
+          return outro && <button key={r.id} type="button" className="laco" aria-label={`Editar ligação com ${outro.nome}`} onClick={() => setLigando(r)}><Rosto pessoa={outro} /><span><b style={{ fontSize: 18.7 }}>{outro.nome}</b><br /><span className="suave">{(r.a_id === p.id ? r.b_e : r.a_e) || "Sem parentesco"}</span></span>{r.texto.trim() && <p>{r.texto}</p>}</button>;
         })}</div>}
       </section>
       <section className="tracos">

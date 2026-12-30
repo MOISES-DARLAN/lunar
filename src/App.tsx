@@ -1,4 +1,4 @@
-import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useState } from "react";
+import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { VENCEU } from "./lib/api.ts";
 import { ProvedorDoLivro, useLivro } from "./lib/livro.tsx";
 import { jaViu, marcarVisto } from "./lib/primeiraVez.ts";
@@ -90,6 +90,21 @@ function Partes() {
   const { parte, item } = useRota();
   const { dados } = useLivro();
   const [passeio, setPasseio] = useState(() => !jaViu("passeio"));
+  const [fixo, setFixo] = useState(() => localStorage.getItem("lunar:menu") === "aberto");
+  const [gaveta, setGaveta] = useState(false);
+  const menu = useRef<HTMLButtonElement>(null);
+  useEffect(() => setGaveta(false), [parte, item]);
+  useEffect(() => {
+    if (!gaveta) return;
+    const sair = (e: KeyboardEvent) => { if (e.key === "Escape") { setGaveta(false); menu.current?.focus(); } };
+    window.addEventListener("keydown", sair);
+    return () => window.removeEventListener("keydown", sair);
+  }, [gaveta]);
+  const alternar = () => {
+    if (matchMedia("(max-width: 1000px)").matches) return setGaveta(!gaveta);
+    localStorage.setItem("lunar:menu", fixo ? "fechado" : "aberto");
+    setFixo(!fixo);
+  };
   useEffect(() => void trazerEscrita(), []);
   useEffect(() => {
     document.title = `${dados.livro.titulo} | Artifex Lunar`;
@@ -100,8 +115,11 @@ function Partes() {
   if (parte === "pdf") return <Publicar />;
   const atual = parte === "ia" ? "enredo" : parte;
   return (
-    <div className="obra">
+    <div className={`obra${fixo ? " fixo" : ""}${gaveta ? " gaveta" : ""}`}>
+      <header className="cabeca"><button ref={menu} type="button" className="b q i" aria-label="Abrir o menu" aria-expanded={gaveta} onClick={alternar}><Ic n="menu" /></button><b>{PARTES.find(([p]) => p === atual)?.[1]}</b><Situacao /></header>
+      <div className="veu" onClick={() => setGaveta(false)} />
       <aside className="lado">
+        <button type="button" className="aba sanduiche" aria-label={fixo || gaveta ? "Recolher o menu" : "Manter o menu aberto"} aria-expanded={fixo || gaveta} onClick={alternar}><Ic n="menu" /></button>
         <a className="aba" href="#/"><Ic n="volta" />Meus livros</a>
         <div className="livro"><Arte semTexto livro={dados.livro} /><div><b>{dados.livro.titulo}</b><small>{palavras(dados.capitulos.reduce((n, c) => n + c.palavras, 0))}</small></div></div>
         <nav aria-label="Partes do livro">

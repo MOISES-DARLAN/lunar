@@ -52,6 +52,13 @@ function Folha({ capitulo, inicial }: { capitulo: Capitulo; inicial: Carregado }
   const { dados, mudar, recarregar, avisar } = useLivro();
   const [versoes, setVersoes] = useState(false);
   const [foco, setFoco] = useState(false);
+  const [historia, setHistoria] = useState(false);
+  useEffect(() => {
+    if (!historia) return;
+    const sair = (e: KeyboardEvent) => e.key === "Escape" && setHistoria(false);
+    window.addEventListener("keydown", sair);
+    return () => window.removeEventListener("keydown", sair);
+  }, [historia]);
   const revisao = useRef(inicial.revisao);
   const guardar = useRef(false);
   const endereco = `/capitulos/${capitulo.id}/texto`;
@@ -89,16 +96,17 @@ function Folha({ capitulo, inicial }: { capitulo: Capitulo; inicial: Carregado }
   }, [recarregar]);
 
   return (
-    <div className={foco ? "mesa foco" : "mesa"}>
+    <div className={`mesa${foco ? " foco" : ""}${historia ? " historia" : ""}`}>
       <main>
         <div className="regua">
           <a className="b q" href={caminho(dados.livro.id, "capitulos")}><Ic n="volta" />Capítulos</a>
           <div role="group" aria-label="Formatação" className="meio">
-            <button type="button" className="b q" aria-label="Negrito" aria-pressed={estado.negrito} onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().toggleBold().run()} style={{ font: "800 20px var(--serif)" }}>N</button>
-            <button type="button" className="b q" aria-label="Itálico" aria-pressed={estado.italico} onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().toggleItalic().run()} style={{ font: "italic 400 20px var(--serif)" }}>I</button>
+            <button type="button" className="b q" aria-label="Negrito" aria-pressed={estado.negrito} onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().toggleBold().run()} style={{ font: "750 17px var(--serif)" }}>N</button>
+            <button type="button" className="b q" aria-label="Itálico" aria-pressed={estado.italico} onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().toggleItalic().run()} style={{ font: "italic 600 19px Georgia, serif" }}>I</button>
             <button type="button" className="b q" onMouseDown={(e) => e.preventDefault()} onClick={() => editor.chain().focus().setHorizontalRule().run()}>Separar cena</button>
           </div>
           <span className="suave" style={{ whiteSpace: "nowrap" }}>{palavras(estado.palavras)}</span><Situacao />
+          <button type="button" className="b c ver-historia" aria-expanded={historia} onClick={() => setHistoria(true)}><Ic n="trama" />História</button>
           <button type="button" className="b q i" aria-pressed={foco} aria-label="Modo foco" title="Modo foco" onClick={() => setFoco(!foco)}><Ic n="foco" /></button>
         </div>
         <article className={estado.vazio ? "folha-escrita nova" : "folha-escrita"}>
@@ -106,7 +114,8 @@ function Folha({ capitulo, inicial }: { capitulo: Capitulo; inicial: Carregado }
           <EditorContent editor={editor} />
         </article>
       </main>
-      <Consulta capitulo={capitulo} abrirVersoes={() => setVersoes(true)} />
+      <div className="veu" onClick={() => setHistoria(false)} />
+      <Consulta capitulo={capitulo} abrirVersoes={() => setVersoes(true)} fechar={() => setHistoria(false)} />
       {versoes && <Versoes capitulo={capitulo} fechar={() => setVersoes(false)} usar={(texto) => trocar(editor, texto, guardar)} />}
     </div>
   );
@@ -146,7 +155,7 @@ function FichaDeLugar({ l }: { l: Lugar }) {
   );
 }
 
-function Consulta({ capitulo, abrirVersoes }: { capitulo: Capitulo; abrirVersoes: () => void }) {
+function Consulta({ capitulo, abrirVersoes, fechar }: { capitulo: Capitulo; abrirVersoes: () => void; fechar: () => void }) {
   const { dados, ligar, mudar } = useLivro();
   const [tudo, setTudo] = useState(false);
   const ligadas = dados.capitulo_etapa.filter((l) => l.capitulo_id === capitulo.id).map((l) => l.etapa_id);
@@ -157,6 +166,7 @@ function Consulta({ capitulo, abrirVersoes }: { capitulo: Capitulo; abrirVersoes
   const trocar = (ids: string[]) => void ligar("capitulo_etapa", capitulo.id, ids).catch(() => {});
   return (
     <aside className="apoio" aria-label="Apoio à escrita">
+      <div className="fechar-historia"><h2>História</h2><button type="button" className="b q i" aria-label="Voltar ao texto" onClick={fechar}><Ic n="fechar" /></button></div>
       <div role="group" aria-label="Mostrar" className="troca" style={{ background: "#E2EAE8" }}><button type="button" aria-pressed={!tudo} className={tudo ? "parte" : "parte ativa"} onClick={() => setTudo(false)}>Deste capítulo</button><button type="button" aria-pressed={tudo} className={tudo ? "parte ativa" : "parte"} onClick={() => setTudo(true)}>Livro todo</button></div>
       {!tudo && etapas.map((e) => (
         <section key={e.id} className="pilha" style={{ gap: 16 }}>

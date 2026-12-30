@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useRef, use
 import type { ReactNode } from "react";
 import type { Dados, Ligacao, Livro, Tabela } from "../../compartilhado/tipos.ts";
 import { pedir } from "./api.ts";
+import { vestirElenco } from "../pecas/cena.tsx";
 import { LuaViva } from "../pecas/LuaViva.tsx";
 import { useAviso } from "./aviso.tsx";
 import { depoisDeSalvar, esvaziar, haPendentes, pendenteDe, salvar } from "./fila.ts";
@@ -67,6 +68,7 @@ function emOrdem(dados: Dados, tabela: Tabela, ids: string[]): Dados {
 
 export function ProvedorDoLivro({ id, children, aoFalhar }: { id: string; children: ReactNode; aoFalhar: (erro: string) => void }) {
   const [dados, setDados] = useState<Dados | null>(() => (livrosGuardados.has(id) ? comPendentes(livrosGuardados.get(id)!) : null));
+  useMemo(() => vestirElenco(dados?.personagens.map((p) => p.id) ?? []), [dados?.personagens]);
   const [avisar, aviso] = useAviso();
   const mudancas = useRef(0);
   const emCurso = useRef(0);

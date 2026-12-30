@@ -30,7 +30,8 @@ Para conhecer o produto sem começar do zero, escolha **Ver um exemplo** em Meus
 |---|---|
 | **Ideias** | Anotações rápidas que viram personagem, lugar ou parte do enredo sem redigitar |
 | **Personagens** | Fichas com imagem, papel na história e relações que aparecem nas duas pontas |
-| **Lugares** | Mundos, cidades e casas organizados um dentro do outro |
+| **Lugares** | Mundos, cidades e casas organizados um dentro do outro, em lista ou no mapa |
+| **Mapa** | Um mundo em 3D para esculpir, povoar e percorrer a pé, de dia ou à noite |
 | **Enredo** | Doze etapas da jornada do herói, com perguntas que usam os nomes da sua história |
 | **Escrita** | Editor com o roteiro, os personagens e os lugares da cena ao lado do texto |
 | **Versões** | Salvamento automático e retorno a versões anteriores de cada capítulo |
@@ -65,6 +66,8 @@ Nada do que você escreveu é substituído sem a sua marcação, e a importaçã
 
 ## Dados e privacidade
 
+Esta seção trata da versão que roda no computador, descrita no início rápido.
+
 - Os livros ficam em um banco SQLite na pasta `dados`, no seu computador. Não há conta, telemetria nem envio de textos para servidores externos.
 - O servidor aceita conexões apenas do próprio computador.
 - Se o servidor parar durante a escrita, o texto pendente fica guardado no navegador e é salvo quando ele volta.
@@ -76,8 +79,10 @@ As cópias automáticas ficam no mesmo disco. Para se proteger de uma falha do e
 
 ```text
 src/             Interface em React
+src/mapa/        Terreno, construções e desenho do mapa em 3D
 servidor/        API em Hono, banco de dados e cópias de segurança
 compartilhado/   Jornada, geração do PDF, pedido para IA e tipos
+nuvem/           Entrada da versão online, com contas
 migrations/      Estrutura do banco de dados
 testes/          Testes automatizados
 ```
@@ -86,8 +91,9 @@ testes/          Testes automatizados
 |---|---|
 | Interface | React, Vite, TypeScript |
 | Editor | TipTap |
-| Servidor | Node.js, Hono |
-| Banco de dados | SQLite, pelo módulo nativo do Node.js |
+| Mapa | WebGL 2, sem bibliotecas |
+| Servidor | Node.js ou Cloudflare Workers, Hono |
+| Banco de dados | SQLite, pelo módulo nativo do Node.js, ou Cloudflare D1 |
 | PDF | pdfmake, gerado no navegador |
 
 ## Desenvolvimento
@@ -114,4 +120,4 @@ Copyright © 2026 Moisés Darlan. Todos os direitos reservados.
 
 O código está disponível para consulta e para uso pessoal, sem fins comerciais. Redistribuição, venda e uso comercial dependem de autorização prévia do autor.
 
-A fonte Alegreya é distribuída sob a [SIL Open Font License](public/fontes/LICENCA-ALEGREYA.txt). As demais dependências seguem as próprias licenças.
+As fontes [Alegreya](public/fontes/LICENCA-ALEGREYA.txt) e [Google Sans Flex](public/fontes/LICENCA-GOOGLE-SANS-FLEX.txt) são distribuídas sob a SIL Open Font License. As demais dependências seguem as próprias licenças.
