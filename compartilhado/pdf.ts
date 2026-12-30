@@ -21,6 +21,7 @@ export type LivroPDF = {
   tituloNaCapa: boolean;
   desenho: string;
   cor: string;
+  mapa?: string | null;
   capitulos: CapituloPDF[];
 };
 
@@ -123,6 +124,10 @@ export function definirLivro(livro: LivroPDF): TDocumentDefinitions {
   if (livro.dedicatoria.trim()) {
     conteudo.push({ text: livro.dedicatoria.trim(), italics: true, alignment: "right", margin: [70, 150, 0, 0], pageBreak: "before" });
     semNumero = 3;
+  }
+  if (livro.mapa) {
+    conteudo.push({ text: " ", pageBreak: "before", fontSize: 1 }, { svg: livro.mapa, width: LARGURA, height: ALTURA, absolutePosition: { x: 0, y: 0 } } as Content);
+    semNumero++;
   }
   conteudo.push({ toc: { title: { text: "Sumário", fontSize: 24, bold: true, margin: [0, 40, 0, 18] } }, pageBreak: "before" } as Content);
   for (const capitulo of livro.capitulos) conteudo.push(...abertura(capitulo, true, true), ...paragrafos(capitulo.documento));

@@ -18,7 +18,7 @@ import { comecar, exportarLivro, lerTudo, limparApagados, livroNovo, restaurarLi
 type Tipo = "texto" | "nome" | "sim_nao" | "ato" | "desenho" | "cor" | "ponto" | `id:${string}`;
 const IMAGEM: Tipo = "id:imagens";
 const CAMPOS: Record<string, Record<string, Tipo>> = {
-  livros: { titulo: "nome", autor: "texto", dedicatoria: "texto", sinopse: "texto", sobre_autor: "texto", titulo_na_capa: "sim_nao", capa_id: IMAGEM, capa_desenho: "desenho", capa_cor: "cor" },
+  livros: { titulo: "nome", autor: "texto", dedicatoria: "texto", sinopse: "texto", sobre_autor: "texto", titulo_na_capa: "sim_nao", capa_id: IMAGEM, capa_desenho: "desenho", capa_cor: "cor", mapa_no_livro: "sim_nao" },
   ideias: { texto: "texto" },
   papeis: { nome: "nome" },
   personagens: { nome: "nome", papel_id: "id:papeis", imagem_id: IMAGEM, quem: "texto", aparencia: "texto", personalidade: "texto", quer: "texto", teme: "texto", segredo: "texto", historia: "texto" },

@@ -1,9 +1,10 @@
 import { nomeDoArquivo } from "../../compartilhado/nomes.ts";
 import { FONTES, definirCapitulo, definirLivro } from "../../compartilhado/pdf.ts";
 import { contarPalavras, lerDocumento } from "../../compartilhado/texto.ts";
-import type { Livro } from "../../compartilhado/tipos.ts";
+import type { Dados } from "../../compartilhado/tipos.ts";
 import { pedir } from "./api.ts";
 import { esvaziar } from "./fila.ts";
+import { paginaDoMapa } from "./mapaDoLivro.ts";
 
 export type PDFPronto = { arquivo: Blob; nome: string; paginas: number };
 type TextoDoCapitulo = { id: string; titulo: string; texto: string };
@@ -48,7 +49,8 @@ function carregarGerador() {
 
 export const prepararPDF = () => carregarGerador().then(() => {}, () => {});
 
-export async function exportarPDF(livro: Livro, capituloId: string | null): Promise<PDFPronto> {
+export async function exportarPDF(dados: Pick<Dados, "livro" | "lugares">, capituloId: string | null): Promise<PDFPronto> {
+  const { livro } = dados;
   await esvaziar();
   const [gerador, textos] = await Promise.all([carregarGerador(), pedir<TextoDoCapitulo[]>("GET", `/livros/${livro.id}/textos`)]);
   const todos = textos.map((c, i) => ({ id: c.id, numero: i + 1, titulo: c.titulo.trim(), documento: lerDocumento(c.texto) }));
@@ -72,6 +74,7 @@ export async function exportarPDF(livro: Livro, capituloId: string | null): Prom
       tituloNaCapa: Boolean(livro.titulo_na_capa),
       desenho: livro.capa_desenho,
       cor: livro.capa_cor,
+      mapa: livro.mapa_no_livro ? await paginaDoMapa(dados) : null,
       capitulos: comTexto.map((c, i) => ({ ...c, numero: i + 1 })),
     });
   }

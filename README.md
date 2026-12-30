@@ -36,7 +36,7 @@ Para conhecer o produto sem começar do zero, escolha **Ver um exemplo** em Meus
 | **Escrita** | Editor com o roteiro, os personagens e os lugares da cena ao lado do texto |
 | **Versões** | Salvamento automático e retorno a versões anteriores de cada capítulo |
 | **Capas** | Cinco ilustrações e cinco cores, ou a sua própria imagem |
-| **PDF** | Capa, sumário, capítulos e contracapa em 14 x 21 cm, do livro inteiro ou de um capítulo |
+| **PDF** | Capa, mapa a tinta, sumário, capítulos e contracapa em 14 x 21 cm, do livro inteiro ou de um capítulo |
 
 ### Um guia, não uma regra
 

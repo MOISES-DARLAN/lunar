@@ -8,7 +8,7 @@ import { Recusa, agora, inserir, novoId, sql, um } from "./banco.ts";
 export const DIAS_EM_APAGADOS = 30;
 
 const COLUNAS = {
-  livros: ["titulo", "autor", "dedicatoria", "sinopse", "sobre_autor", "titulo_na_capa", "capa_desenho", "capa_cor", "criado_em"],
+  livros: ["titulo", "autor", "dedicatoria", "sinopse", "sobre_autor", "titulo_na_capa", "capa_desenho", "capa_cor", "mapa_no_livro", "criado_em"],
   imagens: ["arquivo"],
   ideias: ["texto", "virou_tipo", "virou_id", "ordem"],
   papeis: ["nome", "chave", "ordem"],

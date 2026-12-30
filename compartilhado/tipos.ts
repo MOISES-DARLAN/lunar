@@ -1,6 +1,6 @@
 export type Livro = {
   id: string; titulo: string; autor: string; dedicatoria: string; sinopse: string; sobre_autor: string;
-  capa_id: string | null; titulo_na_capa: number; capa_desenho: string; capa_cor: string; criado_em: string; atualizado_em: string;
+  capa_id: string | null; titulo_na_capa: number; capa_desenho: string; capa_cor: string; mapa_no_livro: number; criado_em: string; atualizado_em: string;
 };
 export type DaCapa = Pick<Livro, "titulo" | "autor" | "capa_id" | "titulo_na_capa" | "capa_desenho" | "capa_cor">;
 export type LivroNaLista = DaCapa & Pick<Livro, "id" | "atualizado_em"> & { capitulos: number; palavras: number; ultimo_capitulo: string | null };

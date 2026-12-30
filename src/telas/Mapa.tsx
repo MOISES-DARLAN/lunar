@@ -156,7 +156,7 @@ function Atlas({ id, onde, endereco, inicial }: { id: string | null; onde: Lugar
     enfileirar("PUT", endereco, { dados: guardarTerreno(t), base: revisao.current, ...(guardar ? { guardar: true } : {}) }, (r: { revisao: number; conflito: boolean }) => {
       revisao.current = r.revisao;
       atualizarBase(endereco, r.revisao);
-      if (onde && r.revisao === 1) void recarregar().catch(() => {});
+      if (r.revisao === 1) void recarregar().catch(() => {});
       if (r.conflito) avisar("Este mapa também mudou em outra janela. O de lá ficou em Versões do mapa.");
     });
   };
