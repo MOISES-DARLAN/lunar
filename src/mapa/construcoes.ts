@@ -18,7 +18,7 @@ export function tipoDe(l: { nome: string; descricao: string; pai_id: string | nu
   return "vila";
 }
 
-const cor = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
+export const cor = (h: string) => [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16) / 255);
 const PAREDE = cor("#F4EBDD"), PEDRA = cor("#C9C2DA"), ESCURA = cor("#8F86AE"), TELHADOS = ["#E2B22B", "#8570BF", "#C9738A", "#2C6B75"].map(cor), VERDES = ["#2C6B75", "#1F5A60", "#3C8576"].map(cor), LUZ = cor("#F7D154");
 const TRONCO = cor("#6D5650");
 
@@ -28,6 +28,20 @@ const chave = (x: number, z: number) => Math.floor(x / QUADRA) * 4096 + Math.flo
 
 export class Solidos {
   private quadras = new Map<number, number[]>();
+  private pisos: { x: number; z: number; giro: number; meio: number; largo: number; altura: (u: number) => number }[] = [];
+
+  piso(x: number, z: number, giro: number, meio: number, largo: number, altura: (u: number) => number) {
+    this.pisos.push({ x, z, giro, meio, largo, altura });
+  }
+
+  chao(x: number, z: number): number {
+    let alto = -Infinity;
+    for (const p of this.pisos) {
+      const c = Math.cos(p.giro), s = Math.sin(p.giro), dx = x - p.x, dz = z - p.z, u = dx * c + dz * s, v = -dx * s + dz * c;
+      if (Math.abs(u) <= p.meio && Math.abs(v) <= p.largo) alto = Math.max(alto, p.altura(u));
+    }
+    return alto;
+  }
 
   por(x: number, z: number, raio: number) {
     const folga = raio + 0.14;

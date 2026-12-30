@@ -188,7 +188,7 @@ export class Mundo3D {
 
   private desejado(): [Vetor, Vetor] {
     const c = this.camera, co = Math.cos(c.inclina);
-    if (this.andando) return [[c.x, Math.max(0.02, alturaEm(this.terreno, c.x, c.z)) + ALTURA_DOS_OLHOS, c.z], [-Math.sin(c.giro) * co, -Math.sin(c.inclina), -Math.cos(c.giro) * co]];
+    if (this.andando) return [[c.x, Math.max(0.02, this.chao(c.x, c.z)) + ALTURA_DOS_OLHOS, c.z], [-Math.sin(c.giro) * co, -Math.sin(c.inclina), -Math.cos(c.giro) * co]];
     const alvo: Vetor = [c.x, Math.max(0, alturaEm(this.terreno, c.x, c.z)) * 0.5, c.z];
     const mira: Vetor = [-Math.sin(c.giro) * co, -Math.sin(c.inclina), -Math.cos(c.giro) * co];
     const olho: Vetor = [alvo[0] - mira[0] * c.dist, alvo[1] - mira[1] * c.dist, alvo[2] - mira[2] * c.dist];
@@ -231,9 +231,13 @@ export class Mundo3D {
   };
 
   private passa(dex: number, dez: number, x: number, z: number): boolean {
-    const passo = Math.hypot(x - dex, z - dez), daqui = alturaEm(this.terreno, dex, dez), ali = alturaEm(this.terreno, x, z);
+    const passo = Math.hypot(x - dex, z - dez), daqui = this.chao(dex, dez), ali = this.chao(x, z);
     if (passo < 1e-6 || !this.solidos.livre(x, z, CORPO * 0.9)) return false;
     return ali > -0.12 || ali > daqui ? (ali - daqui) / passo < LADEIRA : false;
+  }
+
+  private chao(x: number, z: number): number {
+    return Math.max(alturaEm(this.terreno, x, z), this.solidos.chao(x, z));
   }
 
   podeFicar(x: number, z: number): boolean {
@@ -271,6 +275,11 @@ export class Mundo3D {
     let visivel = w > 0.05;
     if (visivel && this.andando) for (let i = 1; i < 26 && visivel; i++) { const t = i / 27; if (o[1] + (y - o[1]) * t < alturaEm(this.terreno, o[0] + (x - o[0]) * t, o[2] + (z - o[2]) * t) - 0.02) visivel = false; }
     return { x: ((m[0] * x + m[4] * y + m[8] * z + m[12]) / w + 1) / 2 * this.tela.clientWidth, y: (1 - (m[1] * x + m[5] * y + m[9] * z + m[13]) / w) / 2 * this.tela.clientHeight, visivel, dist: Math.hypot(x - o[0], z - o[2]) };
+  }
+
+  unidadeEm(plano: number): number {
+    const alto = Math.max(0, this.olho[1] - 0.3), d = Math.hypot(plano, alto);
+    return (2 * d * Math.tan(this.abertura / 2)) / this.tela.clientHeight;
   }
 
   tocar(px: number, py: number): [number, number] | null {

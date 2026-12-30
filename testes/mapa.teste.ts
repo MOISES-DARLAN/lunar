@@ -9,6 +9,7 @@ import type { Modelo } from "../compartilhado/terreno.ts";
 import { sql } from "../servidor/banco.ts";
 import { Copias } from "../servidor/copias.ts";
 import { abrirSqlite } from "../servidor/sqlite.ts";
+import { MODELOS_DENTRO, NA_AGUA, PORTE, acharVaga, construirDentro, gerarDentro } from "../src/mapa/dentro.ts";
 import { TIPOS, construir } from "../src/mapa/construcoes.ts";
 import type { Pedir } from "./apoio.ts";
 import { caso } from "./apoio.ts";
@@ -71,6 +72,42 @@ test("pintar em um canto não mexe nas árvores do outro", () => {
   const t = gerar("ilha", 21), antes = construir(t, []).pecas.slice(0, 1200);
   for (let i = 0; i < 4; i++) pincelar(t, "floresta", 0, 7, 1.2);
   assert.deepEqual(construir(t, []).pecas.slice(0, 1200), antes);
+});
+
+test("todo modelo por dentro tem chão, cabe no banco e volta igual", () => {
+  for (const [modelo] of MODELOS_DENTRO) for (const semente of [1, 9, 500, 123456]) {
+    const t = gerarDentro(modelo, semente), volta = abrirTerreno(guardarTerreno(t))!, onde = `${modelo} ${semente}`;
+    assert.ok(t.altura.filter((h) => h > MAR).length > N * N * 0.4, onde);
+    assert.equal(volta.obras!.length, t.obras!.length, onde);
+    assert.deepEqual(volta.obras!.map((o) => o.tipo), t.obras!.map((o) => o.tipo), onde);
+    assert.ok(guardarTerreno(t).length < 60_000, onde);
+    for (const o of t.obras!) assert.ok(NA_AGUA.includes(o.tipo) || alturaEm(t, o.x, o.z) > 0, `${onde} ${o.tipo}`);
+    const { pecas } = construirDentro(t);
+    assert.ok(pecas.every(Number.isFinite), onde);
+    const [x, z] = acharVaga(t, 0.34, semente);
+    assert.ok(alturaEm(t, x, z) > 0 && t.obras!.every((o) => Math.hypot(o.x - x, o.z - z) >= PORTE[o.tipo] + 0.34), onde);
+  }
+});
+
+test("dá para atravessar o rio pela ponte, e só por ela", () => {
+  for (const [modelo, semente] of [["vila", 3], ["castelo", 8]] as const) {
+    const t = gerarDentro(modelo, semente), { solidos } = construirDentro(t), ponte = t.obras!.find((o) => o.tipo === "ponte")!, c = Math.cos(ponte.giro), e = Math.sin(ponte.giro);
+    let agua = 0;
+    for (let u = -1.6; u <= 1.6; u += 0.05) {
+      const x = ponte.x + u * c, z = ponte.z + u * e;
+      if (alturaEm(t, x, z) <= 0) agua++;
+      assert.ok(Math.max(alturaEm(t, x, z), solidos.chao(x, z)) > 0, `${modelo} ${u}`);
+      assert.ok(solidos.livre(x, z, 0.045), `${modelo} travou em ${u}`);
+      assert.equal(solidos.chao(x - e * 0.6, z + c * 0.6), -Infinity);
+    }
+    assert.ok(agua > 5, modelo);
+  }
+});
+
+test("mapa com construção inválida não abre", () => {
+  const bom = JSON.parse(guardarTerreno(gerarDentro("campo", 1)));
+  assert.deepEqual(abrirTerreno(JSON.stringify(bom))!.obras, []);
+  for (const o of [5, [[0, 1, 1, 0]], [[99, 1, 1, 0, 1]], [[0, 50, 1, 0, 1]], [[0, "1", 1, 0, 1]], Array(701).fill([0, 1, 1, 0, 1])]) assert.equal(abrirTerreno(JSON.stringify({ ...bom, o })), null);
 });
 
 async function comMapa(pedir: Pedir) {
@@ -141,6 +178,26 @@ caso("apagar um lugar com mapa solta quem estava dentro, sem apagar ninguém", a
   const d = (await pedir("GET", `/livros/${id}`)).corpo as Dados;
   assert.deepEqual(d.lugares.map((l) => [l.nome, l.mapa_x, l.no_mapa_id]), [["Forja", null, null]]);
   assert.deepEqual(d.mapas, []);
+});
+
+caso("apagar o mapa de dentro devolve os lugares para perto do dono", async ({ pedir }) => {
+  const { id, ler, versoes } = await comMapa(pedir);
+  const vila = (await pedir("POST", `/livros/${id}/novo/lugares`, { nome: "Vila", mapa_x: 8.8, mapa_y: -2 })).corpo.id as string;
+  for (const nome of ["Forja", "Praça", "Poço"]) await pedir("POST", `/livros/${id}/novo/lugares`, { nome, pai_id: vila, mapa_x: 3, mapa_y: 4, no_mapa_id: vila });
+  const dados = guardarTerreno(gerarDentro("vila", 4));
+  assert.equal((await pedir("PUT", `/livros/${id}/mapas/${vila}`, { dados, base: 0 })).status, 200);
+  assert.equal((await ler(vila)).dados, dados);
+  assert.equal((await pedir("DELETE", `/livros/${id}/mapas/mundo`)).status, 404);
+  assert.equal((await pedir("DELETE", `/livros/${id}/mapas/${vila}`)).status, 200);
+  assert.equal((await pedir("DELETE", `/livros/${id}/mapas/${vila}`)).status, 404);
+  const d = (await pedir("GET", `/livros/${id}`)).corpo as Dados;
+  assert.deepEqual(d.mapas, []);
+  assert.deepEqual(await versoes(vila), []);
+  assert.equal(d.lugares.length, 4);
+  for (const l of d.lugares) {
+    assert.equal(l.no_mapa_id, null);
+    assert.ok(Math.abs(l.mapa_x!) <= 9 && Math.hypot(l.mapa_x! - 8.8, l.mapa_y! + 2) < 1.5, l.nome);
+  }
 });
 
 caso("cópia feita quando o mapa morava no livro continua abrindo", async ({ pedir }) => {

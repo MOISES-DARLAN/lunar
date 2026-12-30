@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { ESTRADA, FLORESTA, MAR, N, RIO } from "../../compartilhado/terreno.ts";
+import { ESTRADA, FLORESTA, MAR, N, RIO, paraGrade } from "../../compartilhado/terreno.ts";
 import type { Terreno } from "../../compartilhado/terreno.ts";
 
 function tom(t: Terreno, k: number): [number, number, number] {
@@ -20,6 +20,12 @@ export function Miniatura({ terreno }: { terreno: Terreno }) {
       imagem.data.set([...tom(terreno, k).map((v) => Math.min(255, v * luz)), 255], k * 4);
     }
     x.putImageData(imagem, 0, 0);
+    for (const o of terreno.obras ?? []) {
+      if (o.tipo === "lampiao") continue;
+      const lado = o.tipo === "torreao" ? 9 : ["casa", "sobrado", "templo"].includes(o.tipo) ? 4 : 2.4;
+      x.fillStyle = ["muro", "torre", "torreao", "portao", "pedra"].includes(o.tipo) ? "#C9C2DA" : ["ponte", "pier", "barco"].includes(o.tipo) ? "#8A6B55" : "#8570BF";
+      x.fillRect(paraGrade(o.x) - lado / 2, paraGrade(o.z) - lado / 2, lado, lado);
+    }
   }, [terreno]);
   return <canvas ref={tela} width={N} height={N} className="mini-mapa" aria-hidden="true" />;
 }

@@ -354,6 +354,19 @@ export function criarApp({ db, arquivos, copias, online }: Opcoes) {
     }
     throw new Error("Mapa em disputa");
   });
+  app.delete("/api/livros/:id/mapas/:lugar", async (c) => {
+    const { livro_id, lugar, ler } = await mapaDe(c);
+    if (!lugar || !(await ler())) throw new Recusa("Este mapa não existe mais.", 404);
+    const dono = (await um<{ no_mapa_id: string | null; mapa_x: number | null; mapa_y: number | null }>(db, "SELECT no_mapa_id, mapa_x, mapa_y FROM lugares WHERE id = ?", lugar))!;
+    const dentro = await listar<{ id: string }>(db, "SELECT id FROM lugares WHERE no_mapa_id = ? ORDER BY ordem, id", lugar);
+    const perto = (centro: number | null, desvio: number) => (centro === null ? null : Math.max(-9, Math.min(9, centro + desvio)));
+    await db.gravar([
+      ...dentro.map((l, i) => sql("UPDATE lugares SET no_mapa_id = ?, mapa_x = ?, mapa_y = ? WHERE id = ?", dono.no_mapa_id, perto(dono.mapa_x, Math.cos(i * 2.4) * (0.8 + i * 0.12)), perto(dono.mapa_y, Math.sin(i * 2.4) * (0.8 + i * 0.12)), l.id)),
+      sql("DELETE FROM mapas WHERE lugar_id = ?", lugar),
+      tocar(livro_id),
+    ]);
+    return c.json({ ok: true });
+  });
   app.get("/api/livros/:id/mapas/:lugar/versoes", async (c) => {
     const mapa = await (await mapaDe(c)).ler();
     return c.json(mapa ? await listar(db, "SELECT id, dados, criado_em FROM mapa_versoes WHERE mapa_id = ? ORDER BY criado_em DESC, rowid DESC", mapa.id) : []);

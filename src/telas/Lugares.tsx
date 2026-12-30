@@ -13,7 +13,7 @@ export function Lugares({ id }: { id: string | null }) {
   const [modo, setModo] = useState(() => localStorage.getItem(MODO) ?? "mapa");
   const trocar = (m: string) => (localStorage.setItem(MODO, m), setModo(m));
   const troca = <div role="group" aria-label="Ver lugares" className="troca modos">{[["mapa", "Mapa"], ["lista", "Lista"]].map(([m, nome]) => <button key={m} type="button" aria-pressed={m === modo} className={m === modo ? "parte ativa" : "parte"} onClick={() => trocar(m)}>{nome}</button>)}</div>;
-  return modo === "mapa" ? <main className="tela-mapa"><Suspense fallback={null}><Mapa id={id} /></Suspense>{troca}</main> : <Lista id={id} troca={troca} />;
+  return modo === "mapa" ? <main className="tela-mapa"><Suspense fallback={null}><Mapa id={id} /></Suspense>{troca}</main> : <Lista id={id?.startsWith("em:") ? id.slice(3) : id} troca={troca} />;
 }
 
 function Lista({ id, troca }: { id: string | null; troca: ReactNode }) {
@@ -51,7 +51,7 @@ export function Detalhe({ lugar, criarDentro, children }: { lugar: Lugar; criarD
       {children}
       <label className="campo">Fica dentro de<select className="leve" value={lugar.pai_id ?? ""} onChange={(e) => void mudarJa("lugares", lugar.id, { pai_id: e.target.value || null }).catch(() => {})}><option value="">Nenhum outro lugar</option>{dados.lugares.filter((l) => !descendentes.has(l.id)).map((l) => <option key={l.id} value={l.id}>{l.nome}</option>)}</select></label>
       <Ligados titulo="Quem vive aqui" tipo="pessoa" todos={dados.personagens.map((p) => ({ ...p, detalhe: dados.papeis.find((x) => x.id === p.papel_id)?.nome }))} escolhidos={dados.personagem_lugar.filter((x) => x.lugar_id === lugar.id).map((x) => x.personagem_id)} endereco={(x) => caminho(dados.livro.id, "personagens", x)} mudar={(ids) => void ligar("personagem_lugar", lugar.id, ids).catch(() => {})} vazio={<p className="suave">Nenhum personagem criado ainda.</p>} />
-      {excluir && <Confirmar titulo={`Apagar ${lugar.nome}?`} texto={`${filhos ? `${filhos === 1 ? "O lugar que está dentro dele sobe um nível e não some." : `Os ${quantas(filhos, "lugar", "lugares")} que estão dentro dele sobem um nível e não somem.`}` : "A descrição e a imagem somem junto."} Isso não vai para Apagados.`} acao="Apagar lugar" fechar={() => setExcluir(false)} sim={() => apagar("lugares", lugar.id)} />}
+      {excluir && <Confirmar titulo={`Apagar ${lugar.nome}?`} texto={`${filhos ? `${filhos === 1 ? "O lugar que está dentro dele sobe um nível e não some." : `Os ${quantas(filhos, "lugar", "lugares")} que estão dentro dele sobem um nível e não somem.`}` : "A descrição e a imagem somem junto."}${dados.mapas.some((m) => m.lugar_id === lugar.id) ? " O mapa de dentro também some, com as versões dele." : ""} Isso não vai para Apagados.`} acao="Apagar lugar" fechar={() => setExcluir(false)} sim={() => apagar("lugares", lugar.id)} />}
     </div>
   );
 }

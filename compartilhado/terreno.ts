@@ -4,7 +4,13 @@ export const MAR = 96;
 export const ESCALA = 5;
 export const FLORESTA = 1, ESTRADA = 2, RIO = 3;
 
-export type Terreno = { altura: Uint8Array; tinta: Uint8Array };
+export const OBRAS = ["casa", "sobrado", "templo", "torre", "torreao", "farol", "fonte", "barraca", "lampiao", "horta", "trigo", "muro", "portao", "ponte", "pier", "barco", "pedra", "fogueira"] as const;
+export type TipoDeObra = (typeof OBRAS)[number];
+export type Obra = { tipo: TipoDeObra; x: number; z: number; giro: number; semente: number };
+export type Terreno = { altura: Uint8Array; tinta: Uint8Array; obras?: Obra[] };
+export const LIMITE_DE_OBRAS = 700;
+export const copiarTerreno = (t: Terreno): Terreno => ({ altura: t.altura.slice(), tinta: t.tinta.slice(), ...(t.obras ? { obras: t.obras.map((o) => ({ ...o })) } : {}) });
+export const mesmoTerreno = (a: Terreno, b: Terreno) => a.altura.every((v, i) => v === b.altura[i]) && a.tinta.every((v, i) => v === b.tinta[i]) && JSON.stringify(a.obras) === JSON.stringify(b.obras);
 export type Pincel = "erguer" | "afundar" | "montanha" | "alisar" | "floresta" | "estrada" | "rio" | "limpar";
 export type Modelo = "ilha" | "arquipelago" | "litoral" | "continente" | "vale" | "mar";
 export const MODELOS: [Modelo, string][] = [["ilha", "Ilha"], ["arquipelago", "Arquipélago"], ["litoral", "Litoral"], ["continente", "Continente"], ["vale", "Vale"], ["mar", "Só o mar"]];
@@ -111,10 +117,18 @@ export function pincelar(t: Terreno, pincel: Pincel, x: number, z: number, raio:
 
 const paraTexto = (b: Uint8Array) => { let s = ""; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); return btoa(s); };
 const deTexto = (s: unknown) => { const b = Uint8Array.from(atob(String(s)), (c) => c.charCodeAt(0)); if (b.length !== N * N) throw new Error("mapa"); return b; };
-export const guardarTerreno = (t: Terreno) => JSON.stringify({ v: 1, a: paraTexto(t.altura), t: paraTexto(t.tinta) });
+export const guardarTerreno = (t: Terreno) => JSON.stringify({ v: 1, a: paraTexto(t.altura), t: paraTexto(t.tinta), ...(t.obras ? { o: t.obras.map((o) => [OBRAS.indexOf(o.tipo), casas(o.x), casas(o.z), casas(o.giro), o.semente]) } : {}) });
+const casas = (v: number) => Math.round(v * 100) / 100;
+function abrirObras(lista: unknown): Obra[] {
+  if (!Array.isArray(lista) || lista.length > LIMITE_DE_OBRAS) throw new Error("obras");
+  return lista.map((l) => {
+    if (!Array.isArray(l) || l.length !== 5 || !l.every(Number.isFinite) || !OBRAS[l[0]] || Math.abs(l[1]) > LADO / 2 || Math.abs(l[2]) > LADO / 2) throw new Error("obra");
+    return { tipo: OBRAS[l[0]], x: l[1], z: l[2], giro: l[3], semente: l[4] };
+  });
+}
 export function abrirTerreno(texto: string): Terreno | null {
   if (!texto) return null;
-  try { const d = JSON.parse(texto); return { altura: deTexto(d.a), tinta: deTexto(d.t) }; } catch { return null; }
+  try { const d = JSON.parse(texto); return { altura: deTexto(d.a), tinta: deTexto(d.t), ...(d.o === undefined ? {} : { obras: abrirObras(d.o) }) }; } catch { return null; }
 }
 
 export function acharChao(t: Terreno, ocupados: [number, number][], perto?: [number, number], semente = 1): [number, number] {

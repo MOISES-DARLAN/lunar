@@ -31,7 +31,7 @@ Para conhecer o produto sem começar do zero, escolha **Ver um exemplo** em Meus
 | **Ideias** | Anotações rápidas que viram personagem, lugar ou parte do enredo sem redigitar |
 | **Personagens** | Fichas com imagem, papel na história e relações que aparecem nas duas pontas |
 | **Lugares** | Mundos, cidades e casas organizados um dentro do outro, em lista ou no mapa |
-| **Mapa** | Um mundo em 3D para esculpir, povoar e percorrer a pé, de dia ou à noite |
+| **Mapa** | Um mundo em 3D para esculpir, povoar e percorrer a pé, com vilas, cidades e castelos que se abrem por dentro |
 | **Enredo** | Doze etapas da jornada do herói, com perguntas que usam os nomes da sua história |
 | **Escrita** | Editor com o roteiro, os personagens e os lugares da cena ao lado do texto |
 | **Versões** | Salvamento automático e retorno a versões anteriores de cada capítulo |
