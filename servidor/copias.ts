@@ -86,8 +86,8 @@ export class Copias {
 
   async restaurarDoDia(arquivo: string, livroId: string): Promise<string> {
     const pacote = await this.abrir(arquivo, (copia) => {
-      const colunas = copia.bruto.prepare("PRAGMA table_info(capitulos)").all();
-      return exportarLivro(copia, livroId, !colunas.some((c) => c.name === "apagado_em"));
+      const tabelas = copia.bruto.prepare("SELECT name FROM sqlite_master WHERE type = 'table'").all().map((t) => String(t.name));
+      return exportarLivro(copia, livroId, new Map(tabelas.map((t) => [t, new Set(copia.bruto.prepare(`PRAGMA table_info(${t})`).all().map((c) => String(c.name)))])));
     });
     return (await restaurarLivro(this.db, "local", pacote, `cópia de ${arquivo.slice(8, 10)}/${arquivo.slice(5, 7)}`, imagemExistente)).id;
   }

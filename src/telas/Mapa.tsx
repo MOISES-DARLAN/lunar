@@ -1,14 +1,19 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { PointerEvent as Toque } from "react";
+import type { VersaoDoMapa } from "../../compartilhado/tipos.ts";
+import { pedir } from "../lib/api.ts";
+import { baixar } from "../lib/exportar.ts";
+import { atualizarBase, esvaziar, pendenteDe, salvar as enfileirar } from "../lib/fila.ts";
 import { useLivro } from "../lib/livro.tsx";
 import { caminho, ir } from "../lib/rota.ts";
 import { TIPOS, construir, tipoDe } from "../mapa/construcoes.ts";
+import { Miniatura } from "../mapa/Miniatura.tsx";
 import { Mundo3D } from "../mapa/mundo3d.ts";
-import { MODELOS, abrirTerreno, acharChao, alturaEm, gerar, guardarTerreno, pincelar } from "../mapa/terreno.ts";
-import type { Modelo, Pincel, Terreno } from "../mapa/terreno.ts";
+import { MODELOS, abrirTerreno, acharChao, alturaEm, gerar, guardarTerreno, pincelar } from "../../compartilhado/terreno.ts";
+import type { Modelo, Pincel, Terreno } from "../../compartilhado/terreno.ts";
 import { Ic } from "../pecas/icones.tsx";
 import type { NomeDeIcone } from "../pecas/icones.tsx";
-import { Confirmar, Mais, PedirNome, resumir } from "../pecas/pecas.tsx";
+import { Janela, Mais, PedirNome, resumir } from "../pecas/pecas.tsx";
 import { Detalhe } from "./Lugares.tsx";
 
 type Ferramenta = "olhar" | Pincel;
@@ -18,16 +23,38 @@ const FINOS: Ferramenta[] = ["rio", "estrada"];
 const numero = (id: string) => [...id].reduce((n, c) => (n * 31 + c.charCodeAt(0)) >>> 0, 7);
 const limita = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 
+type Lido = { terreno: Terreno | null; revisao: number };
+type Sorte = { modelo: Modelo; semente: number };
+const acaso = () => crypto.getRandomValues(new Uint32Array(1))[0] % 1_000_000_000;
+
 export function Mapa({ id }: { id: string | null }) {
-  const { dados, mudar, mudarLivro, criar, avisar } = useLivro();
+  const { dados } = useLivro();
+  const endereco = `/livros/${dados.livro.id}/mapas/mundo`;
+  const [lido, setLido] = useState<Lido | null>(null);
+  const [erro, setErro] = useState("");
+  const ler = () => {
+    setErro("");
+    pedir<{ dados: string; revisao: number }>("GET", endereco).then((m) => {
+      const pendente = pendenteDe(endereco)?.corpo.dados;
+      setLido({ terreno: abrirTerreno(typeof pendente === "string" ? pendente : m.dados), revisao: m.revisao });
+    }, (motivo: Error) => setErro(motivo.message));
+  };
+  useEffect(ler, [endereco]);
+  if (erro) return <div className="vazio" style={{ margin: "84px 24px" }}><h2>O mapa não abriu</h2><p>{erro}</p><button type="button" className="b p" onClick={ler}>Tentar de novo</button></div>;
+  return lido && <Atlas id={id} endereco={endereco} inicial={lido} />;
+}
+
+function Atlas({ id, endereco, inicial }: { id: string | null; endereco: string; inicial: Lido }) {
+  const { dados, mudar, criar, avisar } = useLivro();
   const { livro, lugares } = dados;
+  const revisao = useRef(inicial.revisao);
   const tela = useRef<HTMLCanvasElement>(null);
   const area = useRef<HTMLDivElement>(null);
   const mundo = useRef<Mundo3D | null>(null);
-  const [guardado] = useState(() => abrirTerreno(livro.mundo));
+  const [guardado, setGuardado] = useState(inicial.terreno);
   const [criando, setCriando] = useState(!guardado);
-  const [modelo, setModelo] = useState<Modelo>("ilha");
-  const [semente, setSemente] = useState(() => 1 + (numero(livro.id) % 9999));
+  const [sortes, setSortes] = useState<Sorte[]>(() => [{ modelo: "ilha", semente: acaso() }]);
+  const { modelo, semente } = sortes[sortes.length - 1];
   const [ferramenta, setFerramenta] = useState<Ferramenta>("olhar");
   const [tamanho, setTamanho] = useState(TAMANHOS[1][0]);
   const [noite, setNoite] = useState(false);
@@ -35,17 +62,19 @@ export function Mapa({ id }: { id: string | null }) {
   const [perto, setPerto] = useState<string | null>(null);
   const [colocar, setColocar] = useState<string | null>(null);
   const [ponto, setPonto] = useState<[number, number] | null>(null);
-  const [recomecar, setRecomecar] = useState(false);
+  const [versoes, setVersoes] = useState(false);
   const [voltas, setVoltas] = useState<Terreno[]>([]);
   const [falhou, setFalhou] = useState(false);
   const pinos = useRef(new Map<string, HTMLElement>());
   const arrastando = useRef<string | null>(null);
 
+  const larguras = useRef(new Map<string, number>());
+
   const noMapa = useMemo(() => lugares.filter((l) => l.mapa_x !== null && l.mapa_y !== null).map((l) => ({ l, x: l.mapa_x!, z: l.mapa_y!, tipo: tipoDe(l, lugares.some((o) => o.pai_id === l.id)), semente: numero(l.id) })), [lugares]);
   const fora = lugares.filter((l) => l.mapa_x === null || l.mapa_y === null);
   const aberto = andando || criando ? undefined : lugares.find((l) => l.id === id);
-  const vivos = useRef({ noMapa, andando, perto });
-  vivos.current = { noMapa, andando, perto };
+  const vivos = useRef({ noMapa, andando, perto, aberto: id });
+  vivos.current = { noMapa, andando, perto, aberto: id };
   const vestir = () => mundo.current?.vestir(construir(mundo.current.terreno, criando ? [] : vivos.current.noMapa));
 
   useLayoutEffect(() => {
@@ -58,15 +87,26 @@ export function Mapa({ id }: { id: string | null }) {
     }
     mundo.current = m;
     if (criando) m.camera.z = 3.6;
+    else Object.assign(m.camera, { dist: 19, inclina: 0.42 });
     vestir();
     m.aoQuadro = () => {
-      for (const g of vivos.current.noMapa) {
+      const postas: [number, number, number][] = [], { andando: aPe, noMapa: todos, aberto: escolhido } = vivos.current;
+      const fila = todos.map((g) => ({ g, p: m.projetar(g.x, g.z, g.tipo === "nome" ? 0.35 : g.tipo === "farol" || g.tipo === "castelo" ? 1.25 : 0.62), peso: (g.l.id === escolhido ? 100 : 0) + (g.tipo === "nome" ? 6 : 0) })).sort((a, b) => b.peso - a.peso || a.p.dist - b.p.dist);
+      for (const { g, p } of fila) {
         const e = pinos.current.get(g.l.id);
         if (!e) continue;
-        const p = m.projetar(g.x, g.z, g.tipo === "nome" ? 0.35 : g.tipo === "farol" || g.tipo === "castelo" ? 1.25 : 0.62);
-        const some = !p.visivel || (vivos.current.andando && p.dist > 7);
+        let some = !p.visivel || (aPe && p.dist > 7), sobe = 0;
+        if (!some) {
+          const chave = g.l.nome, largura = larguras.current.get(chave) ?? e.offsetWidth;
+          if (largura) larguras.current.set(chave, largura);
+          const bate = () => postas.some(([x, y, l]) => Math.abs(x - p.x) < (l + largura) / 2 + 4 && Math.abs(y - (p.y - sobe)) < 36);
+          while (sobe < 120 && bate()) sobe += 12;
+          if (bate()) some = true;
+          else postas.push([p.x, p.y - sobe, largura]);
+        }
         e.style.visibility = some ? "hidden" : "visible";
-        e.style.transform = `translate(-50%,-100%) translate(${p.x.toFixed(1)}px,${p.y.toFixed(1)}px)`;
+        e.style.setProperty("--haste", `${16 + sobe}px`);
+        e.style.transform = `translate(-50%,-100%) translate(${p.x.toFixed(1)}px,${(p.y - sobe).toFixed(1)}px)`;
       }
     };
     m.aoAndar = (x, z) => {
@@ -94,18 +134,43 @@ export function Mapa({ id }: { id: string | null }) {
   }, [id, andando, criando]);
   useEffect(() => { if (mundo.current && ferramenta !== "olhar") mundo.current.camera.inclina = Math.max(mundo.current.camera.inclina, 0.72); if (ferramenta === "olhar" && mundo.current) mundo.current.pincel = null; }, [ferramenta]);
 
-  const salvar = () => mudarLivro({ mundo: guardarTerreno(mundo.current!.terreno) });
-  const usar = () => {
-    const m = mundo.current!, postos = new Map<string, [number, number]>();
+  const salvar = (guardar = false) => {
+    const t = mundo.current!.terreno;
+    setGuardado({ altura: t.altura.slice(), tinta: t.tinta.slice() });
+    enfileirar("PUT", endereco, { dados: guardarTerreno(t), base: revisao.current, ...(guardar ? { guardar: true } : {}) }, (r: { revisao: number; conflito: boolean }) => {
+      revisao.current = r.revisao;
+      atualizarBase(endereco, r.revisao);
+      if (r.conflito) avisar("Este mapa também mudou em outra janela. O de lá ficou em Versões do mapa.");
+    });
+  };
+  const assentar = (todos: boolean) => {
+    const t = mundo.current!.terreno, postos = new Map<string, [number, number]>();
     for (const l of [...lugares].sort((a, b) => Number(Boolean(a.pai_id)) - Number(Boolean(b.pai_id)))) {
-      const p = acharChao(m.terreno, [...postos.values()], l.pai_id ? postos.get(l.pai_id) : undefined, numero(l.id));
+      if (l.no_mapa_id || (!todos && l.mapa_x === null)) continue;
+      const tem = l.mapa_x !== null && l.mapa_y !== null;
+      if (tem && (alturaEm(t, l.mapa_x!, l.mapa_y!) > 0.03 || (!todos && guardado && alturaEm(guardado, l.mapa_x!, l.mapa_y!) <= 0))) { postos.set(l.id, [l.mapa_x!, l.mapa_y!]); continue; }
+      const p = acharChao(t, [...postos.values()], l.pai_id ? postos.get(l.pai_id) : undefined, numero(l.id));
       postos.set(l.id, p);
       mudar("lugares", l.id, { mapa_x: p[0], mapa_y: p[1] });
     }
+  };
+  const trazer = (t: Terreno) => {
+    const m = mundo.current!;
+    setVoltas((v) => [...v.slice(-29), { altura: m.terreno.altura.slice(), tinta: m.terreno.tinta.slice() }]);
+    m.terreno = t;
+    m.atualizar();
+    vestir();
+    assentar(false);
+    salvar(true);
+    avisar("O mapa voltou. O de agora ficou guardado nas versões.");
+  };
+  const usar = () => {
+    const m = mundo.current!;
+    assentar(true);
     setCriando(false);
     setVoltas([]);
     Object.assign(m.camera, { z: 0, inclina: 0.46 });
-    salvar();
+    salvar(true);
   };
   const desfazer = () => {
     const ultima = voltas.at(-1);
@@ -119,11 +184,12 @@ export function Mapa({ id }: { id: string | null }) {
   const andar = (alvo?: { x: number; z: number }) => {
     const m = mundo.current!, g = alvo ?? noMapa.find((x) => x.l.id === id) ?? noMapa.find((x) => x.tipo !== "nome") ?? noMapa[0] ?? { x: m.camera.x, z: m.camera.z };
     let melhor = 0, nota = -Infinity;
-    for (let a = 0; a < 6.28; a += 0.26) {
-      const h = alturaEm(m.terreno, g.x + Math.sin(a) * 1.5, g.z + Math.cos(a) * 1.5), n = (h > 0 ? 3 : 0) - Math.abs(h - alturaEm(m.terreno, g.x, g.z)) + Math.cos(a - 0.34) * 0.8;
-      if (n > nota) { nota = n; melhor = a; }
+    let longe = 1.5;
+    for (let a = 0; a < 6.28 * 3; a += 0.26) {
+      const d = 1.5 + Math.floor(a / 6.28) * 0.35, x = g.x + Math.sin(a) * d, z = g.z + Math.cos(a) * d, h = alturaEm(m.terreno, x, z), n = (m.podeFicar(x, z) ? 5 : 0) - d * 0.4 + (h > 0 ? 3 : 0) - Math.abs(h - alturaEm(m.terreno, g.x, g.z)) + Math.cos(a - 0.34) * 0.8;
+      if (n > nota) { nota = n; melhor = a; longe = d; }
     }
-    Object.assign(m.camera, { x: g.x + Math.sin(melhor) * 1.5, z: g.z + Math.cos(melhor) * 1.5, giro: melhor, inclina: 0.02 });
+    Object.assign(m.camera, { x: g.x + Math.sin(melhor) * longe, z: g.z + Math.cos(melhor) * longe, giro: melhor, inclina: 0.02 });
     m.andando = true;
     setFerramenta("olhar");
     setAndando(true);
@@ -137,14 +203,17 @@ export function Mapa({ id }: { id: string | null }) {
     setAndando(false);
     setPerto(null);
   };
+  const recomecar = () => {
+    ir(caminho(livro.id, "lugares"));
+    setFerramenta("olhar");
+    Object.assign(mundo.current!.camera, { x: 0, z: 3.6, dist: 23, inclina: 0.3, giro: -0.3 });
+    setSortes([{ modelo, semente: acaso() }]);
+    setCriando(true);
+  };
   const foto = async () => {
     const imagem = await mundo.current!.foto(noMapa.map((g) => ({ nome: g.l.nome, x: g.x, z: g.z })), livro.titulo);
     if (!imagem) return avisar("Não consegui criar a imagem do mapa.");
-    const a = document.createElement("a");
-    a.href = URL.createObjectURL(imagem);
-    a.download = `Mapa de ${livro.titulo.replace(/[\\/:*?"<>|]/g, "")}.png`;
-    a.click();
-    setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+    baixar(imagem, `Mapa de ${livro.titulo.replace(/[\\/:*?"<>|]/g, "")}.png`);
   };
 
   useEffect(() => {
@@ -164,7 +233,11 @@ export function Mapa({ id }: { id: string | null }) {
   const pintar = (x: number, y: number) => {
     const m = mundo.current!, p = m.tocar(x, y);
     m.pincel = p && [p[0], p[1], raio];
-    if (p && gesto.current.pintando && ferramenta !== "olhar" && pincelar(m.terreno, ferramenta, p[0], p[1], raio)) { m.atualizar(); vestir(); }
+    if (p && gesto.current.pintando && ferramenta !== "olhar") {
+      const mudou = pincelar(m.terreno, ferramenta, p[0], p[1], raio);
+      if (mudou.relevo || mudou.tinta) m.atualizar();
+      if (mudou.tinta) vestir();
+    }
   };
   useEffect(() => {
     if (ferramenta === "olhar" || FINOS.includes(ferramenta)) return;
@@ -263,13 +336,14 @@ export function Mapa({ id }: { id: string | null }) {
       {criando ? (
         <div className="genese">
           <h2>Que mundo é o seu?</h2>
-          <div className="fila">{MODELOS.map(([m, nome]) => <button key={m} type="button" className="b c" aria-pressed={m === modelo} onClick={() => setModelo(m)}>{nome}</button>)}</div>
-          <div className="fila"><button type="button" className="b p g" onClick={usar}>Usar este mundo</button>{modelo !== "mar" && <button type="button" className="b q" onClick={() => setSemente(semente + 101)}><Ic n="sortear" />Sortear outro</button>}{guardado && <button type="button" className="b q" onClick={() => { mundo.current!.terreno = abrirTerreno(livro.mundo) ?? guardado; mundo.current!.atualizar(); setCriando(false); }}>Cancelar</button>}</div>
-          <p>Depois você ergue montanhas, planta florestas e abre rios com o mouse ou o dedo.</p>
+          <div className="fila">{MODELOS.map(([m, nome]) => <button key={m} type="button" className="b c" aria-pressed={m === modelo} onClick={() => setSortes([...sortes, { modelo: m, semente }])}>{nome}</button>)}</div>
+          <div className="fila"><button type="button" className="b p g" onClick={usar}>Usar este mundo</button>{modelo !== "mar" && <button type="button" className="b q" onClick={() => setSortes([...sortes, { modelo, semente: acaso() }])}><Ic n="sortear" />Sortear outro</button>}<button type="button" className="b q" disabled={sortes.length < 2} onClick={() => setSortes(sortes.slice(0, -1))}><Ic n="desfazer" />Anterior</button>{guardado && <button type="button" className="b q" onClick={() => { const m = mundo.current!; m.terreno = { altura: guardado.altura.slice(), tinta: guardado.tinta.slice() }; m.atualizar(); m.camera.z = 0; setCriando(false); }}>Cancelar</button>}</div>
+          <p>{guardado ? "O mundo de agora fica guardado em Versões do mapa." : "Depois você ergue montanhas, planta florestas e abre rios com o mouse ou o dedo."}</p>
         </div>
       ) : andando ? (
         <>
           <button type="button" className="b p volta-mapa" onClick={voltar}><Ic n="volta" />Voltar ao mapa</button>
+          {noMapa.length > 1 && <div className="ir-para"><Mais rotulo="Ir para outro lugar" classe="b c" lado="esq" opcoes={noMapa.filter((g) => g.l.id !== perto).map((g) => ({ icone: "lugar", nome: g.l.nome || "Sem nome", fazer: () => andar(g) }))}><Ic n="lugar" />Ir para</Mais></div>}
           <div className="legenda-mundo" role="status">{vizinho ? <div key={vizinho.id}><h2>{vizinho.nome}</h2>{vizinho.descricao.trim() && <p>{resumir(vizinho.descricao, 170)}</p>}{moradores.length > 0 && <p><b>Quem vive aqui:</b> {moradores.join(", ")}</p>}</div> : <p className="dica"><span className="so-mouse">Ande com as setas ou W A S D. Arraste para olhar em volta.</span><span className="so-toque">Segure Andar para seguir em frente. Arraste para olhar em volta.</span></p>}</div>
           <button type="button" className="b p g segura" onPointerDown={(e) => { e.currentTarget.setPointerCapture(e.pointerId); mundo.current!.passos = { frente: 1, lado: 0 }; }} onPointerUp={() => (mundo.current!.passos = { frente: 0, lado: 0 })} onPointerCancel={() => (mundo.current!.passos = { frente: 0, lado: 0 })} onContextMenu={(e) => e.preventDefault()}>Andar</button>
         </>
@@ -288,10 +362,26 @@ export function Mapa({ id }: { id: string | null }) {
       <div className="ceu-mapa">
         {!andando && !criando && <button type="button" className="b c" onClick={() => andar()}><Ic n="pegadas" />Caminhar</button>}
         <button type="button" className="b c i" aria-label={noite ? "Ver de dia" : "Ver à noite"} title={noite ? "Ver de dia" : "Ver à noite"} onClick={() => setNoite(!noite)}><Ic n={noite ? "sol" : "lua"} /></button>
-        {!andando && !criando && <Mais rotulo="Opções do mapa" classe="b c i" opcoes={[{ icone: "tudo", nome: "Ver o mundo inteiro", fazer: () => Object.assign(mundo.current!.camera, { x: 0, z: 0, dist: 23, giro: -0.3, inclina: 0.46 }) }, { icone: "baixar", nome: "Baixar imagem", fazer: () => void foto() }, { icone: "sortear", nome: "Criar outro mundo", fazer: () => setRecomecar(true) }]} />}
+        {!andando && !criando && <Mais rotulo="Opções do mapa" classe="b c i" opcoes={[{ icone: "tudo", nome: "Ver o mundo inteiro", fazer: () => Object.assign(mundo.current!.camera, { x: 0, z: 0, dist: 20, giro: -0.3, inclina: 0.46 }) }, { icone: "baixar", nome: "Baixar imagem", fazer: () => void foto() }, { icone: "relogio", nome: "Versões do mapa", fazer: () => setVersoes(true) }, { icone: "sortear", nome: "Criar outro mundo", fazer: recomecar }]} />}
       </div>
       {ponto && <PedirNome titulo="Novo lugar" rotulo="Nome" exemplo="Pode ser provisório" acao="Criar lugar" fechar={() => { setPonto(null); setColocar(null); }} criar={async (nome) => ir(caminho(livro.id, "lugares", await criar("lugares", { nome, pai_id: aberto?.id ?? null, mapa_x: ponto[0], mapa_y: ponto[1] })))}>{aberto && <p className="suave">Fica dentro de {aberto.nome}.</p>}</PedirNome>}
-      {recomecar && <Confirmar titulo="Criar outro mundo?" texto="O relevo, as florestas e os rios de agora serão trocados. Seus lugares continuam, em posições novas." acao="Escolher outro mundo" fechar={() => setRecomecar(false)} sim={async () => { ir(caminho(livro.id, "lugares")); setFerramenta("olhar"); Object.assign(mundo.current!.camera, { x: 0, z: 3.6, dist: 23, inclina: 0.3, giro: -0.3 }); setCriando(true); }} />}
+      {versoes && <Versoes endereco={endereco} fechar={() => setVersoes(false)} usar={trazer} />}
     </div>
+  );
+}
+
+function Versoes({ endereco, fechar, usar }: { endereco: string; fechar: () => void; usar: (t: Terreno) => void }) {
+  const [lista, setLista] = useState<{ id: string; criado_em: string; terreno: Terreno }[] | null>(null);
+  const [erro, setErro] = useState("");
+  useEffect(() => {
+    esvaziar().then(() => pedir<VersaoDoMapa[]>("GET", `${endereco}/versoes`)).then((l) => setLista(l.flatMap((v) => { const terreno = abrirTerreno(v.dados); return terreno ? [{ ...v, terreno }] : []; })), (motivo: Error) => setErro(motivo.message));
+  }, [endereco]);
+  return (
+    <Janela larga titulo="Versões do mapa" fechar={fechar}>
+      {erro && <p className="alerta" role="alert">{erro}</p>}
+      {lista?.length === 0 && <p>Ainda não há versões anteriores. A Lunar guarda uma enquanto você mexe no mapa, e sempre que você troca de mundo.</p>}
+      {lista && lista.length > 0 && <ul className="mapas-antigos">{lista.map((v) => <li key={v.id}><button type="button" onClick={() => (usar(v.terreno), fechar())}><Miniatura terreno={v.terreno} /><b>{new Date(v.criado_em).toLocaleString("pt-BR", { day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" })}</b><span>Voltar para este</span></button></li>)}</ul>}
+      <button type="button" className="b c inicio" onClick={fechar}>Fechar</button>
+    </Janela>
   );
 }

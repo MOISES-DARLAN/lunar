@@ -14,7 +14,7 @@ import { abrirSqlite } from "../servidor/sqlite.ts";
 mkdirSync(".temp", { recursive: true });
 
 type Tipo = "computador" | "nuvem";
-const BASES = Array.from({ length: 40 }, (_, i) => `DB${i}`);
+const BASES = Array.from({ length: 60 }, (_, i) => `DB${i}`);
 let mini: Miniflare | undefined;
 let usadas = 0;
 after(() => mini?.dispose());

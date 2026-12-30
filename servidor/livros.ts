@@ -8,13 +8,15 @@ import { Recusa, agora, inserir, novoId, sql, um } from "./banco.ts";
 export const DIAS_EM_APAGADOS = 30;
 
 const COLUNAS = {
-  livros: ["titulo", "autor", "dedicatoria", "sinopse", "sobre_autor", "titulo_na_capa", "capa_desenho", "capa_cor", "mundo", "criado_em"],
+  livros: ["titulo", "autor", "dedicatoria", "sinopse", "sobre_autor", "titulo_na_capa", "capa_desenho", "capa_cor", "criado_em"],
   imagens: ["arquivo"],
   ideias: ["texto", "virou_tipo", "virou_id", "ordem"],
   papeis: ["nome", "chave", "ordem"],
   personagens: ["nome", "papel_id", "imagem_id", "quem", "aparencia", "personalidade", "quer", "teme", "segredo", "historia", "ordem"],
   relacoes: ["a_id", "b_id", "a_e", "b_e", "texto", "ordem"],
-  lugares: ["nome", "descricao", "imagem_id", "mapa_x", "mapa_y", "mapa_tipo", "ordem"],
+  lugares: ["nome", "descricao", "imagem_id", "mapa_x", "mapa_y", "mapa_tipo", "no_mapa_id", "ordem"],
+  mapas: ["lugar_id", "dados", "revisao"],
+  mapa_versoes: ["mapa_id", "dados", "criado_em"],
   etapas: ["ato", "nome", "explica", "notas", "altura", "pulada", "ordem"],
   perguntas: ["etapa_id", "texto", "resposta", "ordem"],
   capitulos: ["titulo", "texto", "palavras", "pronto", "revisao", "ordem"],
@@ -69,7 +71,7 @@ export async function comecar(db: Banco, livroId: string, r: { mundo: string; no
 
 export async function lerTudo(db: Banco, livroId: string, dono?: string): Promise<Dados> {
   const de = (tabela: string, ordem: string, colunas = "*", filtro = "") => sql(`SELECT ${colunas} FROM ${tabela} WHERE livro_id = ?${filtro} ORDER BY ${ordem}`, livroId);
-  const [livros, ideias, papeis, personagens, relacoes, lugares, etapas, perguntas, capitulos, personagem_lugar, etapa_personagem, etapa_lugar, capitulo_etapa, importacoes] = await db.consultar([
+  const [livros, ideias, papeis, personagens, relacoes, lugares, etapas, perguntas, capitulos, personagem_lugar, etapa_personagem, etapa_lugar, capitulo_etapa, mapas, importacoes] = await db.consultar([
     sql("SELECT * FROM livros WHERE id = ?", livroId),
     de("ideias", "ordem DESC, id"),
     de("papeis", "ordem, id"),
@@ -83,29 +85,32 @@ export async function lerTudo(db: Banco, livroId: string, dono?: string): Promis
     de("etapa_personagem", "rowid"),
     de("etapa_lugar", "rowid"),
     de("capitulo_etapa", "rowid", "*", " AND capitulo_id IN (SELECT id FROM capitulos WHERE apagado_em IS NULL)"),
+    de("mapas", "rowid", "lugar_id, revisao"),
     sql("SELECT id, criado_em, desfeita, json_extract(registro, '$.quantos') AS itens FROM importacoes WHERE livro_id = ? ORDER BY criado_em DESC, rowid DESC LIMIT 1", livroId),
   ]);
   if (!livros[0] || (dono !== undefined && (livros[0].dono_id !== dono || livros[0].apagado_em !== null))) throw new Recusa("Este livro não existe mais.", 404);
   const ultima = importacoes[0];
   return {
-    livro: livros[0], ideias, papeis, personagens, relacoes, lugares, etapas, perguntas, capitulos, personagem_lugar, etapa_personagem, etapa_lugar, capitulo_etapa,
+    livro: livros[0], ideias, papeis, personagens, relacoes, lugares, etapas, perguntas, capitulos, personagem_lugar, etapa_personagem, etapa_lugar, capitulo_etapa, mapas,
     desfazer: ultima && !ultima.desfeita ? { id: ultima.id, criado_em: ultima.criado_em, itens: ultima.itens } : null,
   } as unknown as Dados;
 }
 
 export type Pacote = { lunar_livro: 1; exportado_em: string; livro: Linha; tabelas: Record<string, Linha[]> };
 
-export async function exportarLivro(db: Banco, livroId: string, antiga = false): Promise<Pacote> {
+export async function exportarLivro(db: Banco, livroId: string, existentes?: Map<string, Set<string>>): Promise<Pacote> {
+  const antiga = existentes ? !existentes.get("capitulos")?.has("apagado_em") : false;
+  const presentes = COPIADAS.filter((t) => !existentes || existentes.get(t)?.size);
   const vivos = "SELECT id FROM capitulos WHERE apagado_em IS NULL";
   const filtro = (t: Copiada) => (antiga ? "" : t === "capitulos" ? " AND apagado_em IS NULL" : t === "versoes" || t === "capitulo_etapa" ? ` AND capitulo_id IN (${vivos})` : "");
-  const colunas = (t: Copiada) => [...(LIGACOES.includes(t) ? [] : ["id"]), ...COLUNAS[t], ...(t === "lugares" ? ["pai_id"] : [])].join(", ");
+  const colunas = (t: Copiada) => [...(LIGACOES.includes(t) ? [] : ["id"]), ...COLUNAS[t], ...(t === "lugares" ? ["pai_id"] : [])].filter((k) => !existentes || existentes.get(t)?.has(k)).join(", ");
   const [livros, ...linhas] = await db.consultar([
     sql("SELECT * FROM livros WHERE id = ?", livroId),
-    ...COPIADAS.map((t) => sql(`SELECT ${colunas(t)} FROM ${t} WHERE livro_id = ?${filtro(t)} ORDER BY rowid`, livroId)),
+    ...presentes.map((t) => sql(`SELECT ${colunas(t)} FROM ${t} WHERE livro_id = ?${filtro(t)} ORDER BY rowid`, livroId)),
   ]);
   if (!livros[0]) throw new Recusa("Este livro não existe mais.", 404);
   const { dono_id: _dono, apagado_em: _apagado, ...livro } = livros[0];
-  return { lunar_livro: 1, exportado_em: agora(), livro, tabelas: Object.fromEntries(COPIADAS.map((t, i) => [t, linhas[i]])) };
+  return { lunar_livro: 1, exportado_em: agora(), livro, tabelas: Object.fromEntries(presentes.map((t, i) => [t, linhas[i]])) };
 }
 
 export async function restaurarLivro(db: Banco, dono: string, pacote: unknown, marca: string, nomeDaImagem: (arquivo: string) => string = () => ""): Promise<{ id: string; imagens: Record<string, string> }> {
@@ -144,6 +149,7 @@ export async function restaurarLivro(db: Banco, dono: string, pacote: unknown, m
       comandos.push(inserir(tabela, linha));
     }
   }
+  if (typeof p.livro.mundo === "string" && p.livro.mundo && !p.tabelas.mapas?.length) comandos.push(inserir("mapas", { id: novoId(), livro_id: id, dados: p.livro.mundo }));
   try {
     await db.gravar([...comandos, ...depois]);
   } catch {

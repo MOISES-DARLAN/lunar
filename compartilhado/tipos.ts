@@ -1,6 +1,6 @@
 export type Livro = {
   id: string; titulo: string; autor: string; dedicatoria: string; sinopse: string; sobre_autor: string;
-  capa_id: string | null; titulo_na_capa: number; capa_desenho: string; capa_cor: string; mundo: string; criado_em: string; atualizado_em: string;
+  capa_id: string | null; titulo_na_capa: number; capa_desenho: string; capa_cor: string; criado_em: string; atualizado_em: string;
 };
 export type DaCapa = Pick<Livro, "titulo" | "autor" | "capa_id" | "titulo_na_capa" | "capa_desenho" | "capa_cor">;
 export type LivroNaLista = DaCapa & Pick<Livro, "id" | "atualizado_em"> & { capitulos: number; palavras: number; ultimo_capitulo: string | null };
@@ -18,10 +18,11 @@ export type Personagem = {
   personalidade: string; quer: string; teme: string; segredo: string; historia: string; ordem: number;
 };
 export type Relacao = { id: string; a_id: string; b_id: string; a_e: string; b_e: string; texto: string; ordem: number };
-export type Lugar = { id: string; pai_id: string | null; nome: string; descricao: string; imagem_id: string | null; mapa_x: number | null; mapa_y: number | null; mapa_tipo: string; ordem: number };
+export type Lugar = { id: string; pai_id: string | null; nome: string; descricao: string; imagem_id: string | null; mapa_x: number | null; mapa_y: number | null; mapa_tipo: string; no_mapa_id: string | null; ordem: number };
 export type Etapa = { id: string; ato: 1 | 2 | 3; nome: string; explica: string; notas: string; altura: number; pulada: number; ordem: number };
 export type Pergunta = { id: string; etapa_id: string; texto: string; resposta: string; ordem: number };
 export type Capitulo = { id: string; titulo: string; palavras: number; pronto: number; revisao: number; ordem: number };
+export type VersaoDoMapa = { id: string; dados: string; criado_em: string };
 export type Versao = { id: string; palavras: number; criado_em: string };
 
 export type Dados = {
@@ -38,6 +39,7 @@ export type Dados = {
   etapa_personagem: { etapa_id: string; personagem_id: string }[];
   etapa_lugar: { etapa_id: string; lugar_id: string }[];
   capitulo_etapa: { capitulo_id: string; etapa_id: string }[];
+  mapas: { lugar_id: string | null; revisao: number }[];
   desfazer: { id: string; criado_em: string; itens: number } | null;
 };
 

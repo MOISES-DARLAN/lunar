@@ -18,7 +18,7 @@ export function sorteio(semente: number) {
   let s = semente >>> 0 || 1;
   return () => { s = (s + 0x6d2b79f5) >>> 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 }
-const fixo = (x: number, y: number, s: number) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
+export const fixo = (x: number, y: number, s: number) => { let h = Math.imul(x, 374761393) + Math.imul(y, 668265263) + Math.imul(s, 1274126177); h = Math.imul(h ^ (h >>> 13), 1274126177); return ((h ^ (h >>> 16)) >>> 0) / 4294967296; };
 function ruido(x: number, y: number, s: number) {
   const a = Math.floor(x), b = Math.floor(y), u = suave(0, 1, x - a), v = suave(0, 1, y - b);
   return (fixo(a, b, s) * (1 - u) + fixo(a + 1, b, s) * u) * (1 - v) + (fixo(a, b + 1, s) * (1 - u) + fixo(a + 1, b + 1, s) * u) * v;
@@ -45,7 +45,14 @@ export function gerar(modelo: Modelo, semente: number): Terreno {
     if (modelo === "continente") terra = 0.5 - d ** 3 * 0.75 + n * 1.3;
     if (modelo === "vale") terra = 0.46 - d ** 4 * 0.8 + n * 0.5;
     const alto = suave(0.18, 0.62, terra), anel = modelo === "vale" ? suave(0.42, 0.6, d) * (1 - suave(0.72, 0.9, d)) * (0.75 + n) : 0;
-    altura[j * N + i] = byte(Math.min(teto(i, j), MAR + terra * (terra > 0 ? 36 : 105) + Math.max(0, crista) * alto * (modelo === "arquipelago" ? 40 : 105) + anel * 125));
+    const dentro = suave(1, 17, beirada(i, j) + (nuvem(i / 11, j / 11, semente + 90) - 0.5) * 14);
+    const bruta = MAR + terra * (terra > 0 ? 36 : 105) + Math.max(0, crista) * alto * (modelo === "arquipelago" ? 40 : 105) + anel * 125;
+    altura[j * N + i] = byte(Math.min(teto(i, j), 56 + (Math.max(56, bruta) - 56) * dentro));
+  }
+  const crua = altura.slice();
+  for (let j = 1; j < N - 1; j++) for (let i = 1; i < N - 1; i++) {
+    const k = j * N + i, perto = 1 - suave(6, 26, Math.abs(crua[k] - MAR));
+    if (perto) altura[k] = byte(crua[k] + ((crua[k - 1] + crua[k + 1] + crua[k - N] + crua[k + N]) / 4 - crua[k]) * perto * 0.8);
   }
   const matas = semente + 40;
   for (let k = 0; k < N * N; k++) {
@@ -64,6 +71,8 @@ export function gerar(modelo: Modelo, semente: number): Terreno {
       let melhor = -1, menor = Infinity;
       for (let v = -1; v <= 1; v++) for (let w = -1; w <= 1; w++) { const q = (j + v) * N + i + w; if ((v || w) && !passou.has(q) && altura[q] < menor) { menor = altura[q]; melhor = q; } }
       if (melhor < 0) break;
+      const canto = j * N + (melhor % N);
+      if (melhor % N !== i && ((melhor / N) | 0) !== j) { passou.add(canto); altura[canto] = Math.min(altura[canto], altura[k]); }
       if (menor >= altura[k]) altura[melhor] = Math.max(MAR - 2, altura[k] - 1);
       i = melhor % N; j = (melhor / N) | 0;
       if (beirada(i, j) < 2) break;
@@ -78,9 +87,9 @@ export function alturaEm(t: Terreno, x: number, z: number): number {
   return (((a[k] * (1 - u) + a[k + 1] * u) * (1 - v) + (a[k + N] * (1 - u) + a[k + N + 1] * u) * v - MAR) / 255) * ESCALA;
 }
 
-export function pincelar(t: Terreno, pincel: Pincel, x: number, z: number, raio: number): boolean {
+export function pincelar(t: Terreno, pincel: Pincel, x: number, z: number, raio: number): { relevo: boolean; tinta: boolean } {
   const gx = paraGrade(x), gz = paraGrade(z), r = (raio / LADO) * (N - 1), antes = pincel === "alisar" ? t.altura.slice() : t.altura;
-  let mudou = false;
+  const mudou = { relevo: false, tinta: false };
   for (let j = Math.max(1, Math.floor(gz - r)); j <= Math.min(N - 2, gz + r); j++) for (let i = Math.max(1, Math.floor(gx - r)); i <= Math.min(N - 2, gx + r); i++) {
     const d = Math.hypot(i - gx, j - gz) / r;
     if (d >= 1) continue;
@@ -94,7 +103,8 @@ export function pincelar(t: Terreno, pincel: Pincel, x: number, z: number, raio:
     else if (h > MAR && d < 0.92) cor = pincel === "floresta" ? (fixo(i, j, 3) > 0.14 ? FLORESTA : cor) : pincel === "estrada" ? ESTRADA : RIO;
     novo = byte(Math.min(novo, Math.max(h, teto(i, j))));
     if (novo <= MAR) cor = 0;
-    if (novo !== h || cor !== t.tinta[k]) { t.altura[k] = novo; t.tinta[k] = cor; mudou = true; }
+    if (novo !== h) { t.altura[k] = novo; mudou.relevo = true; }
+    if (cor !== t.tinta[k]) { t.tinta[k] = cor; mudou.tinta = true; }
   }
   return mudou;
 }

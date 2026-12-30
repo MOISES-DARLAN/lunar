@@ -1,16 +1,20 @@
-import { CAMPOS } from "./construcoes.ts";
-import { ESCALA, LADO, MAR, N, alturaEm } from "./terreno.ts";
-import type { Terreno } from "./terreno.ts";
+import { CAMPOS, Solidos } from "./construcoes.ts";
+import { ESCALA, LADO, MAR, N, alturaEm } from "../../compartilhado/terreno.ts";
+import type { Terreno } from "../../compartilhado/terreno.ts";
 
 const COMUM = `#version 300 es
 precision highp float;precision highp int;
-uniform mat4 vista;uniform vec3 olho;uniform vec3 astro;uniform float noite,subida,tempo;uniform sampler2D alt,tin;uniform vec4 pincel;
+uniform mat4 vista;uniform vec3 olho;uniform vec3 astro;uniform float noite,subida,tempo;uniform sampler2D alt,tin;uniform int sombras;uniform vec4 pincel;
 const float N=${N}.,LADO=${LADO}.,MAR=${MAR}.,ESC=${ESCALA}.;
 vec2 uv(vec2 p){return (((p+LADO*.5)/LADO)*(N-1.)+.5)/N;}
 float alto(vec2 p){return (textureLod(alt,uv(p),0.).r*255.-MAR)/255.*ESC*subida-(1.-subida)*.4;}
+float macio(vec2 p){vec2 g=((p+LADO*.5)/LADO)*(N-1.);vec2 b=floor(g),f=g-b;vec2 w0=(1.-f)*(1.-f)*(1.-f)/6.,w1=(4.-6.*f*f+3.*f*f*f)/6.,w3=f*f*f/6.,w2=1.-w0-w1-w3;
+vec2 s0=w0+w1,s1=w2+w3,a=(b-1.+w1/s0+.5)/N,c=(b+1.+w3/s1+.5)/N;
+float h=(textureLod(alt,a,0.).r*s0.x+textureLod(alt,vec2(c.x,a.y),0.).r*s1.x)*s0.y+(textureLod(alt,vec2(a.x,c.y),0.).r*s0.x+textureLod(alt,c,0.).r*s1.x)*s1.y;
+return (h*255.-MAR)/255.*ESC*subida-(1.-subida)*.4;}
 vec3 lin(int c){return pow(vec3(float((c>>16)&255),float((c>>8)&255),float(c&255))/255.,vec3(2.2));}
 float acaso(vec2 p){return fract(sin(dot(p,vec2(12.9898,78.233)))*43758.5453);}
-vec3 horizonte(){return mix(lin(0xDCEBEA),lin(0x1C525B),noite);}
+vec3 horizonte(){return mix(lin(0xD3E9EB),lin(0x1C525B),noite);}
 vec3 longe(vec3 c,float d){return mix(c,horizonte(),(1.-exp(-d*d*.00006))*.96);}
 vec3 anel(vec3 c,vec2 p){float d=abs(distance(p,pincel.xy)-pincel.z);float l=distance(olho.xz,p)*.0022+.012;return pincel.w>0.?mix(c,lin(0xF7D154),smoothstep(l,l*.4,d)*.95):c;}
 vec4 fim(vec3 c){return vec4(pow(c,vec3(1./2.2)),1.);}
@@ -32,26 +36,26 @@ return smoothstep(.34,.56,mix(mix(a,c,f.x),mix(d,e,f.x),f.y));}
 void main(){vec3 n=normalize(cross(dFdx(p),dFdy(p)));if(n.y<0.)n=-n;
 float m=acaso(floor(p.xz*3.2))*.05+acaso(floor(p.xz*7.))*.03;float y=p.y+m;
 vec3 c=mix(lin(0x9CCBA0),lin(0x5FA08C),smoothstep(.15,.95,y));
-c=mix(lin(0xF3DE9A),c,smoothstep(.07,.17,y));
+c=mix(lin(0xF3DE9A),c,smoothstep(.07,.17,mix(y,macio(p.xz)+m,.7)));
 float pedra=max(smoothstep(.82,.66,n.y)*smoothstep(.25,.5,y),smoothstep(1.05,1.45,y));c=mix(c,mix(lin(0x9A8CC6),lin(0x7566A3),m*8.),pedra);
 c=mix(c,lin(0xF6F2FC),smoothstep(1.7,1.95,y)*smoothstep(.45,.62,n.y));
 c=mix(c,lin(0x4F9080),peso(1.)*.8*(1.-pedra));c=mix(c,lin(0xEBD3A4),peso(2.));float rio=peso(3.);c=mix(c,lin(0x3F93A0),rio);
 vec3 L=normalize(mix(vec3(.55,.62,.4),astro+vec3(0.,.28,0.),noite));float s=1.;vec3 r=p+vec3(0.,.03,0.);
-for(int i=0;i<14;i++){r+=L*.16*(1.+float(i)*.12);s=min(s,smoothstep(-.05,.05,r.y-alto(r.xz)));}
+for(int i=0;i<sombras;i++){r+=L*.16*(1.+float(i)*.12);s=min(s,smoothstep(-.05,.05,r.y-alto(r.xz)));}
 float l=max(dot(n,L),0.)*mix(.25,1.,s);
 vec3 dia=c*(vec3(.40,.46,.52)+vec3(.92,.85,.74)*l),nte=c*(vec3(.07,.13,.18)+vec3(.62,.55,.34)*l);
 c=mix(dia,nte,noite);c=mix(c,c*.45,smoothstep(0.,-.35,p.y));cor=fim(longe(anel(c,p.xz),distance(olho,p)));}`;
 const AGUA_V = `${COMUM}out vec3 p;void main(){vec2 o=vec2(gl_VertexID==1||gl_VertexID==2||gl_VertexID==4?1.:-1.,gl_VertexID==2||gl_VertexID==4||gl_VertexID==5?1.:-1.);p=vec3(o.x*160.,0.,o.y*160.);gl_Position=vista*vec4(p,1.);}`;
 const AGUA_F = `${COMUM}in vec3 p;out vec4 cor;
-void main(){vec2 u=abs(p.xz);float h=max(u.x,u.y)<LADO*.5?alto(p.xz):-.78;float f=clamp(-h/.6,0.,1.);f=max(f,smoothstep(.55,.97,max(u.x,u.y)/(LADO*.5)));float d=distance(olho,p);
-vec3 c=mix(lin(0x7CC4C6),lin(0x2E7F8C),smoothstep(0.,.35,f));c=mix(c,lin(0x1C525B),smoothstep(.3,1.,f));
+void main(){vec2 u=abs(p.xz);float h=max(u.x,u.y)<LADO*.5?macio(p.xz):-.78;float f=clamp(-h/.6,0.,1.);f=max(f,smoothstep(.55,.97,max(u.x,u.y)/(LADO*.5)));float d=distance(olho,p);
+vec3 c=mix(lin(0x8FD3D0),lin(0x3E9BA6),smoothstep(0.,.35,f));c=mix(c,lin(0x2C7C89),smoothstep(.3,1.,f));
 vec3 e=mix(lin(0x1F5F69),lin(0x0C2F36),smoothstep(0.,.9,f));
 float o=fract(f*4.5+tempo*.07);float linha=smoothstep(.1,.0,abs(o-.5)-.02)*smoothstep(.42,.04,f)*.55;float beira=smoothstep(.05,.0,f)*.8;
 float mancha=smoothstep(.93,.99,sin(p.x*2.1+sin(p.z*1.3+tempo*.3)*1.4)*sin(p.z*3.4+tempo*.22))*.22*smoothstep(45.,12.,d);
 c=mix(c,vec3(1.),max(linha,beira*.85)+mancha);e=mix(e,lin(0x8FC0C6),(max(linha,beira)*.5+mancha*.5));
 vec2 v=normalize(p.xz-olho.xz),w=normalize(astro.xz);float lado=abs(v.x*w.y-v.y*w.x);float faixa=.5+.5*sin(d*2.6-tempo*.8);
 float brilho=step(0.,dot(v,w))*smoothstep(.11,.02,lado*(1.+.7*sin(floor(d*.83)*4.)))*step(.45,faixa)*smoothstep(3.,10.,d)*smoothstep(.3,.12,(olho.y)/d);
-e=mix(e,lin(0xF7D154),brilho*.8);c=mix(c,vec3(1.),brilho*.18);
+e=mix(e,lin(0xF7D154),brilho*.8);c=mix(c,vec3(1.),brilho*.1);
 cor=fim(longe(anel(mix(c,e,noite),p.xz),d));}`;
 const PECA_V = `${COMUM}layout(location=0)in vec4 a;layout(location=1)in vec4 b;layout(location=2)in vec4 k;out vec3 p;out vec4 tom;out vec3 loc;
 void main(){int v=gl_VertexID;vec3 o;
@@ -74,6 +78,8 @@ const limita = (v: number, a: number, b: number) => Math.min(b, Math.max(a, v));
 const norma = (v: Vetor): Vetor => { const n = Math.hypot(...v) || 1; return [v[0] / n, v[1] / n, v[2] / n]; };
 const vetorial = (a: Vetor, b: Vetor): Vetor => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
 const ALTURA_DOS_OLHOS = 0.17;
+const CORPO = 0.05;
+const LADEIRA = 1.35;
 export const temWebGL = () => { try { return Boolean(document.createElement("canvas").getContext("webgl2")); } catch { return false; } };
 
 export class Mundo3D {
@@ -84,6 +90,7 @@ export class Mundo3D {
   subida = 0;
   pincel: [number, number, number] | null = null;
   passos = { frente: 0, lado: 0 };
+  solidos = new Solidos();
   aoQuadro: () => void = () => {};
   aoAndar: (x: number, z: number) => void = () => {};
   private tela: HTMLCanvasElement;
@@ -103,6 +110,10 @@ export class Mundo3D {
   private abertura = 0.72;
   private quadro = 0;
   private ultimo = 0;
+  private uso = performance.now();
+  private escala = 1;
+  private lentos = 0;
+  private antes = "";
   private vivo = true;
   private calmo = matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -148,7 +159,12 @@ export class Mundo3D {
     this.quadro = requestAnimationFrame(this.passo);
   }
 
+  acordar() {
+    this.uso = performance.now();
+  }
+
   atualizar() {
+    this.acordar();
     const gl = this.gl;
     [this.terreno.altura, this.terreno.tinta].forEach((dados, i) => {
       gl.activeTexture(gl.TEXTURE0 + i);
@@ -157,7 +173,9 @@ export class Mundo3D {
     });
   }
 
-  vestir(pecas: Float32Array) {
+  vestir({ pecas, solidos }: { pecas: Float32Array; solidos: Solidos }) {
+    this.acordar();
+    this.solidos = solidos;
     const gl = this.gl;
     gl.bindBuffer(gl.ARRAY_BUFFER, this.pecas);
     gl.bufferData(gl.ARRAY_BUFFER, pecas, gl.DYNAMIC_DRAW);
@@ -187,13 +205,20 @@ export class Mundo3D {
   private passo = (agora: number) => {
     if (!this.vivo) return;
     this.quadro = requestAnimationFrame(this.passo);
-    if (document.hidden || agora - this.ultimo < 15) return;
-    const dt = Math.min(0.05, (agora - this.ultimo) / 1000);
+    const c = this.camera, agoraEstado = `${c.x},${c.z},${c.dist},${c.giro},${c.inclina},${this.noite},${this.pincel},${this.andando},${this.passos.frente},${this.passos.lado},${this.tela.clientWidth},${this.tela.clientHeight}`;
+    if (agoraEstado !== this.antes || this.passos.frente || this.passos.lado) { this.antes = agoraEstado; this.uso = agora; }
+    const parado = agora - this.uso, espera = parado < 1600 ? 15 : parado < 25000 && !this.calmo ? 66 : Infinity;
+    if (document.hidden || agora - this.ultimo < espera) return;
+    const bruto = agora - this.ultimo, dt = Math.min(0.05, bruto / 1000);
+    if (espera === 15 && bruto < 400) {
+      this.lentos = Math.max(0, this.lentos + (bruto > 30 ? 1 : -0.5));
+      if (this.lentos > 24 && this.escala > 0.45) { this.escala *= 0.78; this.lentos = 0; }
+    }
     this.ultimo = agora;
     if (this.andando && (this.passos.frente || this.passos.lado)) {
-      const c = this.camera, v = 1.15 * dt, s = Math.sin(c.giro), k = Math.cos(c.giro), limite = LADO / 2 - 0.6;
-      const x = limita(c.x + (-s * this.passos.frente + k * this.passos.lado) * v, -limite, limite), z = limita(c.z + (-k * this.passos.frente - s * this.passos.lado) * v, -limite, limite);
-      if (alturaEm(this.terreno, x, z) > -0.12) { c.x = x; c.z = z; } else if (alturaEm(this.terreno, x, c.z) > -0.12) c.x = x; else if (alturaEm(this.terreno, c.x, z) > -0.12) c.z = z;
+      const v = 1.15 * dt, s = Math.sin(c.giro), k = Math.cos(c.giro), limite = LADO / 2 - 0.6;
+      const [x, z] = this.solidos.afastar(limita(c.x + (-s * this.passos.frente + k * this.passos.lado) * v, -limite, limite), limita(c.z + (-k * this.passos.frente - s * this.passos.lado) * v, -limite, limite), CORPO);
+      if (this.passa(c.x, c.z, x, z)) { c.x = x; c.z = z; } else if (this.passa(c.x, c.z, x, c.z)) c.x = x; else if (this.passa(c.x, c.z, c.x, z)) c.z = z;
       this.aoAndar(c.x, c.z);
     }
     const [olho, mira] = this.desejado(), t = this.calmo ? 1 : 1 - Math.exp(-dt * (this.andando ? 7 : 6));
@@ -205,8 +230,18 @@ export class Mundo3D {
     this.aoQuadro();
   };
 
+  private passa(dex: number, dez: number, x: number, z: number): boolean {
+    const passo = Math.hypot(x - dex, z - dez), daqui = alturaEm(this.terreno, dex, dez), ali = alturaEm(this.terreno, x, z);
+    if (passo < 1e-6 || !this.solidos.livre(x, z, CORPO * 0.9)) return false;
+    return ali > -0.12 || ali > daqui ? (ali - daqui) / passo < LADEIRA : false;
+  }
+
+  podeFicar(x: number, z: number): boolean {
+    return Math.max(Math.abs(x), Math.abs(z)) < LADO / 2 - 0.7 && alturaEm(this.terreno, x, z) > 0 && this.solidos.livre(x, z, CORPO * 2.5);
+  }
+
   private desenhar(tempo: number) {
-    const { gl, tela } = this, dpr = Math.min(devicePixelRatio || 1, 1.6), l = Math.max(1, Math.round(tela.clientWidth * dpr)), a = Math.max(1, Math.round(tela.clientHeight * dpr));
+    const { gl, tela } = this, dpr = Math.min(devicePixelRatio || 1, 1.6) * this.escala, l = Math.max(1, Math.round(tela.clientWidth * dpr)), a = Math.max(1, Math.round(tela.clientHeight * dpr));
     if (tela.width !== l || tela.height !== a) { tela.width = l; tela.height = a; }
     gl.viewport(0, 0, l, a);
     const f = norma(this.mira), d = norma(vetorial(f, [0, 1, 0])), c = vetorial(d, f), o = this.olho, foco = 1 / Math.tan((l < a ? Math.min(1.25, this.abertura * 1.35) : this.abertura) / 2), prop = l / a, perto = this.andando ? 0.02 : 0.1, longe = 400;
@@ -220,7 +255,7 @@ export class Mundo3D {
       gl.uniformMatrix4fv(onde("vista"), false, this.vista);
       gl.uniform3fv(onde("olho"), o); gl.uniform3fv(onde("astro"), this.astro());
       gl.uniform1f(onde("noite"), this.noiteAgora); gl.uniform1f(onde("subida"), this.subida); gl.uniform1f(onde("tempo"), tempo);
-      gl.uniform1i(onde("alt"), 0); gl.uniform1i(onde("tin"), 1);
+      gl.uniform1i(onde("alt"), 0); gl.uniform1i(onde("tin"), 1); gl.uniform1i(onde("sombras"), this.escala < 0.8 ? 6 : 14);
       gl.uniform4f(onde("pincel"), this.pincel?.[0] ?? 0, this.pincel?.[1] ?? 0, this.pincel?.[2] ?? 0, this.pincel ? 1 : 0);
       if (!i) { gl.uniform3fv(onde("fr"), f.map((v) => v * foco)); gl.uniform3fv(onde("di"), d.map((v) => v * prop)); gl.uniform3fv(onde("ci"), c); }
     };

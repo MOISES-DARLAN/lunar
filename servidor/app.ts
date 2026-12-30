@@ -1,6 +1,7 @@
 import { Hono } from "hono";
 import type { Context } from "hono";
 import { ehCor, ehDesenho } from "../compartilhado/capas.ts";
+import { abrirTerreno } from "../compartilhado/terreno.ts";
 import { contarPalavras, lerDocumento } from "../compartilhado/texto.ts";
 import type { Sessao } from "../compartilhado/tipos.ts";
 import type { Arquivos } from "./arquivos.ts";
@@ -17,12 +18,12 @@ import { comecar, exportarLivro, lerTudo, limparApagados, livroNovo, restaurarLi
 type Tipo = "texto" | "nome" | "sim_nao" | "ato" | "desenho" | "cor" | "ponto" | `id:${string}`;
 const IMAGEM: Tipo = "id:imagens";
 const CAMPOS: Record<string, Record<string, Tipo>> = {
-  livros: { titulo: "nome", autor: "texto", dedicatoria: "texto", sinopse: "texto", sobre_autor: "texto", titulo_na_capa: "sim_nao", capa_id: IMAGEM, capa_desenho: "desenho", capa_cor: "cor", mundo: "texto" },
+  livros: { titulo: "nome", autor: "texto", dedicatoria: "texto", sinopse: "texto", sobre_autor: "texto", titulo_na_capa: "sim_nao", capa_id: IMAGEM, capa_desenho: "desenho", capa_cor: "cor" },
   ideias: { texto: "texto" },
   papeis: { nome: "nome" },
   personagens: { nome: "nome", papel_id: "id:papeis", imagem_id: IMAGEM, quem: "texto", aparencia: "texto", personalidade: "texto", quer: "texto", teme: "texto", segredo: "texto", historia: "texto" },
   relacoes: { a_id: "id:personagens", b_id: "id:personagens", a_e: "texto", b_e: "texto", texto: "texto" },
-  lugares: { nome: "nome", descricao: "texto", pai_id: "id:lugares", imagem_id: IMAGEM, mapa_x: "ponto", mapa_y: "ponto", mapa_tipo: "texto" },
+  lugares: { nome: "nome", descricao: "texto", pai_id: "id:lugares", imagem_id: IMAGEM, mapa_x: "ponto", mapa_y: "ponto", mapa_tipo: "texto", no_mapa_id: "id:lugares" },
   etapas: { nome: "nome", explica: "texto", notas: "texto", ato: "ato", pulada: "sim_nao" },
   perguntas: { etapa_id: "id:etapas", texto: "nome", resposta: "texto" },
   capitulos: { titulo: "texto", pronto: "sim_nao" },
@@ -38,6 +39,8 @@ const LIMITE = 200_000;
 const LIMITE_DO_CAPITULO = 1_800_000;
 const INTERVALO_DE_VERSAO = 10 * 60 * 1000;
 const VERSOES_GUARDADAS = 60;
+const VERSOES_DO_MAPA = 15;
+const LIMITE_DO_MAPA = 120_000;
 const SEM_LOGIN = new Set(["/api/sessao", "/api/entrar", "/api/sair", "/api/esqueci", "/api/nova-senha", "/api/nova-senha/conferir"]);
 const LOCAL = "local";
 
@@ -314,6 +317,48 @@ export function criarApp({ db, arquivos, copias, online }: Opcoes) {
   app.get("/api/capitulos/:id/versoes", async (c) => c.json(await listar(db, "SELECT id, palavras, criado_em FROM versoes WHERE capitulo_id = ? ORDER BY criado_em DESC, rowid DESC", (await linhaDe(c, "capitulos")).id)));
   app.get("/api/versoes/:id", async (c) => c.json(await linhaDe(c, "versoes")));
 
+  type Mapa = { id: string; livro_id: string; lugar_id: string | null; dados: string; revisao: number };
+  const mapaDe = async (c: C) => {
+    const livro_id = await livroDe(c);
+    const lugar = c.req.param("lugar") === "mundo" ? null : c.req.param("lugar")!;
+    if (lugar && !(await um(db, "SELECT id FROM lugares WHERE id = ? AND livro_id = ?", lugar, livro_id))) throw sumiu();
+    const ler = () => (lugar ? um<Mapa>(db, "SELECT * FROM mapas WHERE lugar_id = ?", lugar) : um<Mapa>(db, "SELECT * FROM mapas WHERE livro_id = ? AND lugar_id IS NULL", livro_id));
+    return { livro_id, lugar, ler };
+  };
+  app.get("/api/livros/:id/mapas/:lugar", async (c) => {
+    const mapa = await (await mapaDe(c)).ler();
+    return c.json({ dados: mapa?.dados ?? "", revisao: mapa?.revisao ?? 0 });
+  });
+  app.put("/api/livros/:id/mapas/:lugar", async (c) => {
+    const { livro_id, lugar, ler } = await mapaDe(c);
+    const pedido = await corpo(c);
+    if (typeof pedido.dados !== "string" || pedido.dados.length > LIMITE_DO_MAPA || !abrirTerreno(pedido.dados)) throw new Recusa("Este mapa está incompleto e não foi salvo.");
+    for (let vez = 0; vez < 4; vez++) {
+      const atual = await ler();
+      if (!atual) {
+        if ((await db.gravar([sql("INSERT OR IGNORE INTO mapas (id, livro_id, lugar_id, dados) VALUES (?, ?, ?, ?)", novoId(), livro_id, lugar, pedido.dados), tocar(livro_id)]))[0]) return c.json({ revisao: 1, conflito: false });
+        continue;
+      }
+      if (atual.dados === pedido.dados) return c.json({ revisao: atual.revisao, conflito: false });
+      const conflito = pedido.base !== atual.revisao;
+      const ultima = await um<{ criado_em: string; igual: number }>(db, "SELECT criado_em, dados = ? AS igual FROM mapa_versoes WHERE mapa_id = ? ORDER BY criado_em DESC, rowid DESC LIMIT 1", atual.dados, atual.id);
+      const comandos: Comando[] = [];
+      if ((conflito || pedido.guardar === true || !ultima || Date.now() - Date.parse(ultima.criado_em) > INTERVALO_DE_VERSAO) && !ultima?.igual) {
+        comandos.push(
+          sql("INSERT INTO mapa_versoes (id, livro_id, mapa_id, dados, criado_em) SELECT ?, livro_id, id, dados, ? FROM mapas WHERE id = ? AND revisao = ?", novoId(), agora(), atual.id, atual.revisao),
+          sql("DELETE FROM mapa_versoes WHERE mapa_id = ? AND id NOT IN (SELECT id FROM mapa_versoes WHERE mapa_id = ? ORDER BY criado_em DESC, rowid DESC LIMIT ?)", atual.id, atual.id, VERSOES_DO_MAPA),
+        );
+      }
+      comandos.push(tocar(livro_id), sql("UPDATE mapas SET dados = ?, revisao = revisao + 1 WHERE id = ? AND revisao = ?", pedido.dados, atual.id, atual.revisao));
+      if ((await db.gravar(comandos)).at(-1)) return c.json({ revisao: atual.revisao + 1, conflito });
+    }
+    throw new Error("Mapa em disputa");
+  });
+  app.get("/api/livros/:id/mapas/:lugar/versoes", async (c) => {
+    const mapa = await (await mapaDe(c)).ler();
+    return c.json(mapa ? await listar(db, "SELECT id, dados, criado_em FROM mapa_versoes WHERE mapa_id = ? ORDER BY criado_em DESC, rowid DESC", mapa.id) : []);
+  });
+
   const NO_LIXO = "l.dono_id = ? AND l.apagado_em IS NOT NULL";
   const CAPITULO_NO_LIXO = "FROM capitulos c JOIN livros l ON l.id = c.livro_id WHERE l.dono_id = ? AND l.apagado_em IS NULL AND c.apagado_em IS NOT NULL";
   app.get("/api/apagados", async (c) => {
@@ -378,7 +423,7 @@ export function criarApp({ db, arquivos, copias, online }: Opcoes) {
       tabela === "capitulos" && (Number(linha.palavras) > 0 || (await um(db, "SELECT id FROM versoes WHERE capitulo_id = ? LIMIT 1", linha.id)))
         ? [sql("UPDATE capitulos SET apagado_em = ? WHERE id = ?", agora(), linha.id)]
         : [
-            ...(tabela === "lugares" ? [sql("UPDATE lugares SET pai_id = ? WHERE pai_id = ?", linha.pai_id, linha.id)] : []),
+            ...(tabela === "lugares" ? [sql("UPDATE lugares SET pai_id = ? WHERE pai_id = ?", linha.pai_id, linha.id), sql("UPDATE lugares SET no_mapa_id = NULL, mapa_x = NULL, mapa_y = NULL WHERE no_mapa_id = ?", linha.id)] : []),
             sql("UPDATE ideias SET virou_tipo = NULL, virou_id = NULL WHERE virou_id = ?", linha.id),
             sql(`DELETE FROM ${tabela} WHERE id = ?`, linha.id),
             ...soltarImagem(linha.imagem_id),
