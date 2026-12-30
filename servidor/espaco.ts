@@ -25,7 +25,7 @@ export async function medirEspaco(db: Banco, dono: string): Promise<number> {
   const partes = Object.entries(TEXTOS).map(([tabela, campos]) =>
     sql(`SELECT COALESCE(SUM(${POR_LINHA} + ${campos.map((c) => `COALESCE(octet_length(t.${c}), 0)`).join(" + ")}), 0) AS n FROM livros l JOIN ${tabela} t ON t.livro_id = l.id WHERE l.dono_id = ?`, dono),
   );
-  partes.push(sql("SELECT COALESCE(SUM(500 + octet_length(titulo) + octet_length(autor) + octet_length(dedicatoria) + octet_length(sinopse) + octet_length(sobre_autor)), 0) AS n FROM livros WHERE dono_id = ?", dono));
+  partes.push(sql("SELECT COALESCE(SUM(500 + octet_length(titulo) + octet_length(autor) + octet_length(dedicatoria) + octet_length(sinopse) + octet_length(sobre_autor) + octet_length(mundo)), 0) AS n FROM livros WHERE dono_id = ?", dono));
   return (await db.consultar(partes)).reduce((soma, [linha]) => soma + Number(linha.n), 0);
 }
 

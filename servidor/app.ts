@@ -14,15 +14,15 @@ import { abrirExemplo } from "./exemplo.ts";
 import { desfazerImportacao, ficaEmCirculo, importarDaIA } from "./ia.ts";
 import { comecar, exportarLivro, lerTudo, limparApagados, livroNovo, restaurarLivro } from "./livros.ts";
 
-type Tipo = "texto" | "nome" | "sim_nao" | "ato" | "desenho" | "cor" | `id:${string}`;
+type Tipo = "texto" | "nome" | "sim_nao" | "ato" | "desenho" | "cor" | "ponto" | `id:${string}`;
 const IMAGEM: Tipo = "id:imagens";
 const CAMPOS: Record<string, Record<string, Tipo>> = {
-  livros: { titulo: "nome", autor: "texto", dedicatoria: "texto", sinopse: "texto", sobre_autor: "texto", titulo_na_capa: "sim_nao", capa_id: IMAGEM, capa_desenho: "desenho", capa_cor: "cor" },
+  livros: { titulo: "nome", autor: "texto", dedicatoria: "texto", sinopse: "texto", sobre_autor: "texto", titulo_na_capa: "sim_nao", capa_id: IMAGEM, capa_desenho: "desenho", capa_cor: "cor", mundo: "texto" },
   ideias: { texto: "texto" },
   papeis: { nome: "nome" },
   personagens: { nome: "nome", papel_id: "id:papeis", imagem_id: IMAGEM, quem: "texto", aparencia: "texto", personalidade: "texto", quer: "texto", teme: "texto", segredo: "texto", historia: "texto" },
   relacoes: { a_id: "id:personagens", b_id: "id:personagens", a_e: "texto", b_e: "texto", texto: "texto" },
-  lugares: { nome: "nome", descricao: "texto", pai_id: "id:lugares", imagem_id: IMAGEM },
+  lugares: { nome: "nome", descricao: "texto", pai_id: "id:lugares", imagem_id: IMAGEM, mapa_x: "ponto", mapa_y: "ponto", mapa_tipo: "texto" },
   etapas: { nome: "nome", explica: "texto", notas: "texto", ato: "ato", pulada: "sim_nao" },
   perguntas: { etapa_id: "id:etapas", texto: "nome", resposta: "texto" },
   capitulos: { titulo: "texto", pronto: "sim_nao" },
@@ -120,6 +120,9 @@ export function criarApp({ db, arquivos, copias, online }: Opcoes) {
       } else if (tipo === "sim_nao") saida[campo] = valor ? 1 : 0;
       else if (tipo === "ato") {
         if (valor !== 1 && valor !== 2 && valor !== 3) throw new Recusa("Parte da história inválida.");
+        saida[campo] = valor;
+      } else if (tipo === "ponto") {
+        if (valor !== null && (typeof valor !== "number" || !Number.isFinite(valor) || Math.abs(valor) > 10)) throw new Recusa("Posição inválida no mapa.");
         saida[campo] = valor;
       } else if (tipo === "desenho" || tipo === "cor") {
         if (!(tipo === "desenho" ? ehDesenho(valor) : ehCor(valor))) throw new Recusa("Capa inválida.");

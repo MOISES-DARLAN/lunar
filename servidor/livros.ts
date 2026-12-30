@@ -8,13 +8,13 @@ import { Recusa, agora, inserir, novoId, sql, um } from "./banco.ts";
 export const DIAS_EM_APAGADOS = 30;
 
 const COLUNAS = {
-  livros: ["titulo", "autor", "dedicatoria", "sinopse", "sobre_autor", "titulo_na_capa", "capa_desenho", "capa_cor", "criado_em"],
+  livros: ["titulo", "autor", "dedicatoria", "sinopse", "sobre_autor", "titulo_na_capa", "capa_desenho", "capa_cor", "mundo", "criado_em"],
   imagens: ["arquivo"],
   ideias: ["texto", "virou_tipo", "virou_id", "ordem"],
   papeis: ["nome", "chave", "ordem"],
   personagens: ["nome", "papel_id", "imagem_id", "quem", "aparencia", "personalidade", "quer", "teme", "segredo", "historia", "ordem"],
   relacoes: ["a_id", "b_id", "a_e", "b_e", "texto", "ordem"],
-  lugares: ["nome", "descricao", "imagem_id", "ordem"],
+  lugares: ["nome", "descricao", "imagem_id", "mapa_x", "mapa_y", "mapa_tipo", "ordem"],
   etapas: ["ato", "nome", "explica", "notas", "altura", "pulada", "ordem"],
   perguntas: ["etapa_id", "texto", "resposta", "ordem"],
   capitulos: ["titulo", "texto", "palavras", "pronto", "revisao", "ordem"],
